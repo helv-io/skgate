@@ -95,6 +95,7 @@ What skgate is, in one wording used everywhere it is described (README, registry
 ## Code
 
 - Small, meaningful commits with a message body. One concern per commit.
+- Directory mode tools (`skgate stdio`, `internal/directory`) use one verb_noun pattern: `get_about`, `list_features`, `get_config_help`. `get_about` is the entry point. Do not add compatibility aliases for the old names; aliases would add tools.
 - Tests are required. Run `go test -race ./...`; `tools/chk.sh` (build, vet, tests of the staged tree, browser tests on, a skipped test fails) must pass for every commit. It sets up Chrome, jsdom and puppeteer through `tools/browser-env.sh`, the same script the CI `browser-tools` action runs, so a green local run means a green CI run. `govulncheck` runs every night (a failing night opens an issue) and as a gate before a release, not on every push.
 - README is for user-visible things only (features, runtimes, env variables, setup). Logging, timeouts, streaming, retries, TZ plumbing and the effort selector stay out of the front page; details go in `docs/` or the code. README edits go in their own small commits.
 - Update README and `.env.example` in the same change. A test keeps their variables in sync with the code.

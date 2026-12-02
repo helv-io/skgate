@@ -26,12 +26,12 @@ func toolList() []map[string]any {
 	}
 	return []map[string]any{
 		{
-			"name":  "about",
+			"name":  "get_about",
 			"title": "About skgate",
 			"description": "Describe skgate: what it is, the running version, the edition, the licence and where its source and docs live. " +
 				"Takes no arguments. Returns one object with name, version, edition, summary, license, repository, docs and mode. " +
 				"Read-only and offline: it answers from the binary alone and contacts nothing. " +
-				"Call it first to learn what skgate is before using list_features or config_help.",
+				"This is the entry point: call it first to learn what skgate is before using list_features or get_config_help.",
 			"inputSchema": obj(map[string]any{}),
 			"outputSchema": obj(map[string]any{
 				"name":       str("Always skgate."),
@@ -67,7 +67,7 @@ func toolList() []map[string]any {
 			"annotations": ro("List skgate features"),
 		},
 		{
-			"name":  "config_help",
+			"name":  "get_config_help",
 			"title": "Explain skgate settings",
 			"description": "Explain the environment variables that configure a skgate server. " +
 				"Takes an optional variable, an exact variable name such as PUBLIC_URL (case does not matter); without it the tool returns every variable. " +
@@ -93,7 +93,7 @@ func toolList() []map[string]any {
 // (isError), so a model can read the message and retry.
 func call(name string, args json.RawMessage) (res map[string]any, ok bool) {
 	switch name {
-	case "about":
+	case "get_about":
 		return reply(about()), true
 	case "list_features":
 		var a struct {
@@ -107,7 +107,7 @@ func call(name string, args json.RawMessage) (res map[string]any, ok bool) {
 			return refuse(err), true
 		}
 		return reply(out), true
-	case "config_help":
+	case "get_config_help":
 		var a struct {
 			Variable string `json:"variable"`
 		}

@@ -134,7 +134,7 @@ func initialize(params json.RawMessage) map[string]any {
 		"protocolVersion": proto,
 		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 		"serverInfo":      map[string]any{"name": "skgate", "title": "skgate (directory mode)", "version": config.Version},
-		"instructions":    "This is skgate's read-only directory mode, started with `skgate stdio`. It only describes skgate: three tools return its summary, its features and its settings. It does not proxy, sign in or store anything. To use skgate itself, run its Docker image and connect an MCP client to its /mcp address. Setup is at " + repoURL + ".",
+		"instructions":    "This is skgate's read-only directory mode, started with `skgate stdio`. It only describes skgate. Start with get_about, then list_features and get_config_help. It does not proxy, sign in or store anything. To use skgate itself, run its Docker image and connect an MCP client to its /mcp address. Setup is at " + repoURL + ".",
 	}
 }
 
