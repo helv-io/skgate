@@ -69,8 +69,8 @@ func TestStdioModeAnswersWithAnEmptyEnvironment(t *testing.T) {
 	if n := len(m["result"].(map[string]any)["tools"].([]any)); n != 3 {
 		t.Fatalf("tools/list returned %d tools", n)
 	}
-	if m := ask(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"about"}}`); m["result"].(map[string]any)["isError"] == true {
-		t.Fatalf("about: %v", m)
+	if m := ask(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_about"}}`); m["result"].(map[string]any)["isError"] == true {
+		t.Fatalf("get_about: %v", m)
 	}
 	_ = in.Close()
 	if err := cmd.Wait(); err != nil {

@@ -49,7 +49,7 @@ func TestRoundTripInitializeListCall(t *testing.T) {
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`,
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"about","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_about","arguments":{}}}`,
 		`{"jsonrpc":"2.0","id":4,"method":"ping"}`,
 	)
 	if len(got) != 4 { // the notification gets no answer
@@ -67,13 +67,13 @@ func TestRoundTripInitializeListCall(t *testing.T) {
 	for _, x := range tools {
 		names = append(names, x.(map[string]any)["name"].(string))
 	}
-	if strings.Join(names, ",") != "about,list_features,config_help" {
+	if strings.Join(names, ",") != "get_about,list_features,get_config_help" {
 		t.Errorf("tools = %v", names)
 	}
 	res := got[2]["result"].(map[string]any)
 	sc := res["structuredContent"].(map[string]any)
 	if sc["name"] != "skgate" || sc["version"] != config.Version {
-		t.Errorf("about = %v", sc)
+		t.Errorf("get_about = %v", sc)
 	}
 	text := res["content"].([]any)[0].(map[string]any)["text"].(string)
 	if !strings.Contains(text, config.Version) {
@@ -81,6 +81,23 @@ func TestRoundTripInitializeListCall(t *testing.T) {
 	}
 	if _, ok := got[3]["result"].(map[string]any); !ok {
 		t.Errorf("ping = %v", got[3])
+	}
+}
+
+// The names shipped in 0.28, about and config_help, were renamed. They are not kept as aliases.
+func TestOldToolNamesAreUnknown(t *testing.T) {
+	got := rpc(t,
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"about"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"config_help"}}`,
+	)
+	if len(got) != 2 {
+		t.Fatalf("answers = %v", got)
+	}
+	for i, g := range got {
+		err, ok := g["error"].(map[string]any)
+		if !ok || err["code"] != float64(errParams) {
+			t.Errorf("old name %d = %v, want a params error", i, g)
+		}
 	}
 }
 
@@ -112,8 +129,8 @@ func TestErrors(t *testing.T) {
 func TestToolErrorsAreResultsTheModelCanRead(t *testing.T) {
 	got := rpc(t,
 		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_features","arguments":{"area":"cooking"}}}`,
-		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"config_help","arguments":{"variable":"NOPE"}}}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"config_help","arguments":"x"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_config_help","arguments":{"variable":"NOPE"}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_config_help","arguments":"x"}}`,
 	)
 	for i, g := range got {
 		res := g["result"].(map[string]any)
@@ -133,8 +150,8 @@ func TestListFeaturesAndConfigHelp(t *testing.T) {
 	got := rpc(t,
 		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_features","arguments":{"area":"openapi"}}}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_features"}}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"config_help","arguments":{"variable":"public_url"}}}`,
-		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"config_help"}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_config_help","arguments":{"variable":"public_url"}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_config_help"}}`,
 	)
 	sc := func(i int) map[string]any {
 		return got[i]["result"].(map[string]any)["structuredContent"].(map[string]any)
@@ -196,7 +213,7 @@ func TestToolDefinitions(t *testing.T) {
 	}
 }
 
-// config_help lists exactly the variables of the README table, so the two cannot drift apart.
+// get_config_help lists exactly the variables of the README table, so the two cannot drift apart.
 func TestSettingsMatchTheREADME(t *testing.T) {
 	b, err := os.ReadFile("../../README.md")
 	if err != nil {
@@ -229,12 +246,12 @@ func TestSettingsMatchTheREADME(t *testing.T) {
 	for _, s := range settings {
 		have[s.Name] = true
 		if !want[s.Name] {
-			t.Errorf("config_help lists %s, which the README table does not", s.Name)
+			t.Errorf("get_config_help lists %s, which the README table does not", s.Name)
 		}
 	}
 	for n := range want {
 		if !have[n] {
-			t.Errorf("the README table lists %s, which config_help does not", n)
+			t.Errorf("the README table lists %s, which get_config_help does not", n)
 		}
 	}
 }
