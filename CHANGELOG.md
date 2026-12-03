@@ -52,6 +52,12 @@ This file is written by `tools/changelog`: when a version tag is pushed, a workf
 - Sign out on the provider card
 - Provider details no longer edit upstream URLs
 
+## [0.30.0] - 2026-12-03
+
+### Changed
+
+- Node.js 24, Debian 13 base, and post-quantum TLS docs (#42)
+
 ## [0.29.0] - 2026-12-02
 
 ### Changed
@@ -800,7 +806,8 @@ This file is written by `tools/changelog`: when a version tag is pushed, a workf
 
 - Requires Go 1.24
 
-[Unreleased]: https://github.com/helv-io/skgate/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/helv-io/skgate/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/helv-io/skgate/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/helv-io/skgate/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/helv-io/skgate/compare/v0.27.2...v0.28.0
 [0.27.2]: https://github.com/helv-io/skgate/compare/v0.27.1...v0.27.2
