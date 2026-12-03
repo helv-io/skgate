@@ -14,6 +14,7 @@ This file is written by `tools/changelog`: when a version tag is pushed, a workf
 
 ### Changed
 
+- The full image pins Node.js 24, which offers the X25519MLKEM768 post-quantum hybrid for TLS. Which bundled runtimes do the same, and which stay classical, is in docs/operations.md
 - Directory mode tools follow a verb_noun pattern: about is get_about, config_help is get_config_help, and list_features is unchanged. get_about is the entry point. The old names are not aliased
 - One-click actions save in place on every admin page: the upstream switches, Delete and Detect, the process actions, a key's Save and Revoke, client deletes, and adding or removing a provider. The page does not reload, lose its scroll or move a control, and only an error shows a toast
 - An SI helper's status shows on its own line under its buttons, with its room kept, so no button moves when it appears or changes
