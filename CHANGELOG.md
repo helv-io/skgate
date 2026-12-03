@@ -6,6 +6,8 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-03
+
 ### Added
 
 - Connected MCP clients are told when an upstream's tools change (notifications/tools/list_changed), after an update, a reinstall, a restart or a tool selection change. Every endpoint skgate answers advertises listChanged, and /mcp and OpenAPI upstreams have a GET event stream for it
@@ -15,7 +17,6 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 ### Changed
 
 - The full image pins Node.js 24 and moves to Debian 13. Node.js, Bun, Deno, Go, Python and .NET all offer the X25519MLKEM768 post-quantum hybrid for TLS. System Python is now 3.13
-- Directory mode tools follow a verb_noun pattern: about is get_about, config_help is get_config_help, and list_features is unchanged. get_about is the entry point. The old names are not aliased
 - One-click actions save in place on every admin page: the upstream switches, Delete and Detect, the process actions, a key's Save and Revoke, client deletes, and adding or removing a provider. The page does not reload, lose its scroll or move a control, and only an error shows a toast
 - An SI helper's status shows on its own line under its buttons, with its room kept, so no button moves when it appears or changes
 - Phones do not zoom. Pinch and double-tap zoom are off, and fields are 16px so iOS does not zoom in on focus
@@ -51,12 +52,6 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 - Technical details, manual refresh and sign-in controls from provider details
 - Sign out on the provider card
 - Provider details no longer edit upstream URLs
-
-## [0.30.0] - 2026-12-03
-
-### Changed
-
-- Node.js 24, Debian 13 base, and post-quantum TLS docs (#42)
 
 ## [0.29.0] - 2026-12-02
 
