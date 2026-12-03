@@ -3,7 +3,8 @@
 # Targets:
 #   slim  proxy only (static binary on distroless); managed upstreams are unavailable.
 #   full  slim + managed runtimes: Node.js (npm, npx), pnpm, Bun (bun, bunx), Deno, Python 3 (pip, venv), uv/uvx,
-#         .NET 10 SDK, Go, git, tini.
+#         .NET 10 SDK, Go, git, tini. The base is Debian 13: its OpenSSL 3.5 gives system Python and .NET the
+#         X25519MLKEM768 hybrid. Do not move back to Debian 12 (OpenSSL 3.0).
 # The last stage is the default target, so a plain `docker build .` produces `full`.
 #   docker build --target slim -t skgate:slim .
 #   docker build -t skgate:latest .
