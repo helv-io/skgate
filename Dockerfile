@@ -3,13 +3,14 @@
 # Targets:
 #   slim  proxy only (static binary on distroless); managed upstreams are unavailable.
 #   full  slim + managed runtimes: Node.js (npm, npx), pnpm, Bun (bun, bunx), Deno, Python 3 (pip, venv), uv/uvx,
-#         .NET 10 SDK, Go, git, tini.
+#         .NET 10 SDK, Go, git, tini. The base is Debian 13: its OpenSSL 3.5 gives system Python and .NET the
+#         X25519MLKEM768 hybrid. Do not move back to Debian 12 (OpenSSL 3.0).
 # The last stage is the default target, so a plain `docker build .` produces `full`.
 #   docker build --target slim -t skgate:slim .
 #   docker build -t skgate:latest .
 
 ARG GO_VERSION=1.26.11
-ARG NODE_VERSION=22
+ARG NODE_VERSION=24
 ARG UV_VERSION=0.12
 ARG DOTNET_VERSION=10.0
 ARG GO_RUNTIME_VERSION=1.26.11
@@ -57,13 +58,13 @@ FROM oven/bun:${BUN_VERSION}-debian AS bun
 
 FROM denoland/deno:bin-${DENO_VERSION} AS deno
 
-FROM node:${NODE_VERSION}-bookworm-slim AS full
+FROM node:${NODE_VERSION}-trixie-slim AS full
 # The official MCP registry checks this label against the name in server.json.
 LABEL io.modelcontextprotocol.server.name="io.github.helv-io/skgate" \
       org.opencontainers.image.description="OAuth MCP gateway. SI proxy with model aliases. Grok subscription as OpenAI-compatible API, no key." \
       org.opencontainers.image.source="https://github.com/helv-io/skgate"
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates git libgcc-s1 libssl3 libstdc++6 python3 python3-pip python3-venv tini zlib1g \
+ && apt-get install -y --no-install-recommends ca-certificates git libgcc-s1 libssl3t64 libstdc++6 python3 python3-pip python3-venv tini zlib1g \
  && rm -rf /var/lib/apt/lists/* /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 COPY --from=uv /uv /uvx /usr/local/bin/
 COPY --from=dotnet /usr/share/dotnet /usr/share/dotnet

@@ -53,6 +53,26 @@ skgate asks the public latest-release API without credentials, from the server, 
 
 Offline, rate limited or an unreadable answer simply shows no hint. `UPDATE_CHECK=false` turns the check off.
 
+## Post-quantum TLS
+
+skgate serves plain HTTP. Your reverse proxy ends TLS, so its key exchange is the proxy's. Traefik with a current Go, nginx and Caddy with OpenSSL 3.5 or Go 1.24 offer the X25519MLKEM768 hybrid by default.
+
+Outbound connections (OIDC providers, SI providers, upstream MCP servers, JWKS and metadata fetches) use Go's TLS client. Go 1.24 and later offer X25519MLKEM768 first, and skgate sets no curve list. The `slim` image is a static Go binary and has no other TLS stack.
+
+The `latest` image adds runtimes whose managed servers do their own TLS. Checked against a server that supports the hybrid:
+
+| Runtime | Offers X25519MLKEM768 | Why |
+| --- | --- | --- |
+| Node.js 24, npm, pnpm | yes | bundled OpenSSL 3.5 |
+| Bun | yes | its own TLS library |
+| Deno | yes | its own TLS library |
+| Go | yes | Go 1.24 or later |
+| Python from `uv` and `uvx` | yes | the interpreter bundles OpenSSL 3.5 |
+| Python 3 from the image (`pip`, `python3`) | yes | Debian 13 links OpenSSL 3.5 |
+| .NET | yes | uses the system OpenSSL 3.5 |
+
+The image is built on Debian 13 for that reason. A server that does not offer the hybrid still gets a classical exchange (X25519). Hybrid TLS protects recorded traffic, not signatures. Certificates and OIDC token signatures stay RSA or ECDSA until ML-DSA is supported by the providers and the libraries.
+
 ## Security notes
 
 - **`/authorize`** never approves without an admin session. Order: check `client_id`, exact `redirect_uri`, redirect syntax (https, or http on loopback), `response_type=code` and PKCE S256; require OIDC (refuse if unconfigured); require an admin session (else login, then resume); apply `OIDC_ALLOWED_*`; show consent (on by default, `MCP_OAUTH_REQUIRE_CONSENT=false` turns it off); issue the code with `state` preserved. The OIDC subject and email are recorded on the code and tokens.
