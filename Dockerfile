@@ -57,13 +57,13 @@ FROM oven/bun:${BUN_VERSION}-debian AS bun
 
 FROM denoland/deno:bin-${DENO_VERSION} AS deno
 
-FROM node:${NODE_VERSION}-bookworm-slim AS full
+FROM node:${NODE_VERSION}-trixie-slim AS full
 # The official MCP registry checks this label against the name in server.json.
 LABEL io.modelcontextprotocol.server.name="io.github.helv-io/skgate" \
       org.opencontainers.image.description="OAuth MCP gateway. SI proxy with model aliases. Grok subscription as OpenAI-compatible API, no key." \
       org.opencontainers.image.source="https://github.com/helv-io/skgate"
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates git libgcc-s1 libssl3 libstdc++6 python3 python3-pip python3-venv tini zlib1g \
+ && apt-get install -y --no-install-recommends ca-certificates git libgcc-s1 libssl3t64 libstdc++6 python3 python3-pip python3-venv tini zlib1g \
  && rm -rf /var/lib/apt/lists/* /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 COPY --from=uv /uv /uvx /usr/local/bin/
 COPY --from=dotnet /usr/share/dotnet /usr/share/dotnet
