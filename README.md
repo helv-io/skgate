@@ -502,6 +502,7 @@ Hints for Authelia, Authentik, Keycloak, Zitadel and Pocket ID: [docs/oidc.md](d
 - `/authorize` needs an admin session.
 - Managed upstreams run admin-supplied commands; use the `slim` image to disable them.
 - `/register`, `/token`, `/authorize` and admin forms cut off a request body that arrives too slowly. Uploads and streams (`/v1`, `/mcp`) have no such limit.
+- Outbound TLS offers the X25519MLKEM768 post-quantum hybrid. Python 3 from the image and .NET stay classical; see [post-quantum TLS](docs/operations.md#post-quantum-tls).
 - A key can be allowed in the URL (`?key=`) for clients that cannot send headers. It is off per key by default, because URLs leak into logs, history and referrers.
 
 More, including the known trade-offs: [operations](docs/operations.md#known-trade-offs).
