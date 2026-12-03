@@ -1,5 +1,5 @@
 #!/bin/bash
-# The one way to cut a release: bump every place that repeats the version in ONE commit, prove they agree, run the full checks, tag that commit.
+# The one way to cut a release: bump every place that repeats the version, write the changelog, prove they agree, run the full checks, and tag that commit.
 #   tools/release 0.27.3            commit "Version 0.27.3" and tag v0.27.3 (does not push)
 #   tools/release 0.27.3 --dry-run  show what would change, change nothing
 # Why: v0.26.0 and the first v0.27.0 were tagged with the old number in config.go and server.json, and the images went out under the wrong version.
@@ -20,8 +20,10 @@ old=$(sed -n 's/.*const Version = "\(.*\)".*/\1/p' internal/config/config.go)
 sed -i "s/const Version = \"$old\"/const Version = \"$v\"/" internal/config/config.go
 sed -i "s/\"version\": \"$old\"/\"version\": \"$v\"/; s/:$old\"/:$v\"/; s/:$old-slim\"/:$v-slim\"/" server.json
 python3 .agent-checks/bin/agent-checks release-version "v$v" || { git checkout -- internal/config/config.go server.json; exit 1; }
-if [ "$dry" = --dry-run ]; then git diff --stat; git checkout -- internal/config/config.go server.json; echo "dry run: nothing changed"; exit 0; fi
+# Write the version section and clear Unreleased before the tag exists.
+go run ./tools/changelog -tag "v$v" || { git checkout -- internal/config/config.go server.json CHANGELOG.md; exit 1; }
+if [ "$dry" = --dry-run ]; then git diff --stat; git checkout -- internal/config/config.go server.json CHANGELOG.md; echo "dry run: nothing changed"; exit 0; fi
 tools/chk.sh
 git commit -q -am "Version $v"
 git tag -a "v$v" -m "v$v"
-echo "Committed and tagged v$v. Write the changelog and docs, then push: git push origin master v$v"
+echo "Committed and tagged v$v (changelog included). Push the release pull request, then the tag after it merges: git push origin HEAD && git push origin v$v"

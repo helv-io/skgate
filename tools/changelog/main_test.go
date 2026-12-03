@@ -120,3 +120,62 @@ func TestTagModeInARepository(t *testing.T) {
 		t.Error("newest first")
 	}
 }
+
+func TestTagModeClearsUnreleasedAndAllowsAPendingTag(t *testing.T) {
+	dir := t.TempDir()
+	run := func(args ...string) {
+		c := exec.Command("git", args...)
+		c.Dir = dir
+		c.Env = append(cleanEnv(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@e", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@e")
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	commit := func(file, msg string) {
+		os.MkdirAll(filepath.Dir(filepath.Join(dir, file)), 0o755)
+		os.WriteFile(filepath.Join(dir, file), []byte(msg), 0o644)
+		run("add", "-A")
+		run("commit", "-q", "-m", msg)
+	}
+	run("init", "-q")
+	commit("internal/a.go", "Add the first feature")
+	run("tag", "v0.1.0")
+	cl := filepath.Join(dir, "CHANGELOG.md")
+	os.WriteFile(cl, []byte(assemble("- A note that already shipped\n\n", []string{render("v0.1.0", "2026-01-01", []entry{{"Added", "Add the first feature"}})}, []string{"0.1.0"})), 0o644)
+	commit("internal/b.go", "Add the second feature")
+	cwd, _ := os.Getwd()
+	os.Chdir(dir)
+	defer os.Chdir(cwd)
+	for _, kv := range []string{"GIT_DIR", "GIT_WORK_TREE"} {
+		if v, ok := os.LookupEnv(kv); ok {
+			os.Unsetenv(kv)
+			defer os.Setenv(kv, v)
+		}
+	}
+	os.Args = []string{"changelog", "-tag", "v0.2.0", "-file", cl, "-folded", filepath.Join(dir, "folded.txt")}
+	resetFlags()
+	main()
+	b, _ := os.ReadFile(cl)
+	txt := string(b)
+	if !strings.Contains(txt, "## [0.2.0]") || !strings.Contains(txt, "- Add the second feature") {
+		t.Fatalf("pending tag missing from\n%s", txt)
+	}
+	if strings.Contains(txt, "A note that already shipped") {
+		t.Fatalf("Unreleased should have been cleared:\n%s", txt)
+	}
+	un, _, versions := splitFile(txt)
+	if strings.TrimSpace(un) != "" {
+		t.Fatalf("Unreleased not empty: %q", un)
+	}
+	if strings.Join(versions, ",") != "0.2.0,0.1.0" {
+		t.Fatalf("versions: %v", versions)
+	}
+	// Running again is a no-op.
+	os.Args = []string{"changelog", "-tag", "v0.2.0", "-file", cl, "-folded", filepath.Join(dir, "folded.txt")}
+	resetFlags()
+	main()
+	b2, _ := os.ReadFile(cl)
+	if string(b2) != txt {
+		t.Fatal("second run changed the file")
+	}
+}

@@ -1,23 +1,21 @@
-# Adds the section for a new version tag to CHANGELOG.md and opens a pull request.
+# Safety net: if a stable version tag is pushed and CHANGELOG.md has no section for it, add the section and open a pull request.
 #
-# The same program, tools/changelog, wrote the backfilled file (go run ./tools/changelog -all), so the format is the same.
-# It sorts the commits since the previous tag into Added, Changed, Fixed, Security and Removed. See docs/development.md.
+# The normal path does not use this job. tools/release runs tools/changelog, so the version pull request already has the
+# section and a cleared Unreleased, and this job exits after seeing the section is present. See docs/development.md.
+#
+# A pull request opened here still uses the built-in GITHUB_TOKEN. That token cannot start pull_request checks, so
+# auto-merge does not complete against branch protection. Prefer tools/release so this job has nothing to do.
 #
 # Why this does not push to master, loop, or disturb a release:
 #   - Branch protection requires a pull request and status checks. A direct push of CHANGELOG.md to master is rejected
 #     (v0.28.0, "Protected branch update failed").
 #   - The job pushes changelog/<tag> and opens a pull request with the built-in GITHUB_TOKEN. It never updates master itself.
 #   - A pull request or branch push made with that token starts no other workflow, so this cannot loop and Release (tags only)
-#     is untouched. The job starts CI and agent-checks with workflow_dispatch, the one event that token may start, so the
-#     required checks still run. CI's path filter does not apply to workflow_dispatch.
-#   - It turns on auto-merge when the repository allows it. When that setting is off, the pull request stays open.
+#     is untouched.
 #   - The job is skipped for the bot's own tag pushes and for tags that are not stable versions (vX.Y.Z).
 #   - The program adds a version once, so a re-run changes nothing.
-# The pull request lands after the tag, so the tagged source has no entry for its own version, and a version bump stays the
-# last commit a person makes for a release.
 #
-# Token: contents: write (push the branch), pull-requests: write (open the pull request), actions: write (workflow_dispatch
-# of the required checks). No other secret is needed.
+# Token: contents: write (push the branch), pull-requests: write (open the pull request). No other secret is needed.
 
 name: Changelog
 

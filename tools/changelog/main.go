@@ -1,7 +1,7 @@
 // Command changelog writes CHANGELOG.md in the Keep a Changelog format (https://keepachangelog.com/en/1.1.0/).
 //
 //	go run ./tools/changelog -all [-notes releases.json]   write the whole file from the tags and their commits
-//	go run ./tools/changelog -tag v1.2.3                   add the section of one tag to the file (nothing if it is there)
+//	go run ./tools/changelog -tag v1.2.3                   add the section of one tag, clear Unreleased (nothing if the section is there)
 //
 // A release is a version tag (vX.Y.Z). Its section lists the commits since the previous release, newest first, one
 // line each, sorted into Added, Changed, Fixed, Security and Removed by the first word of the subject. A commit that
@@ -21,6 +21,9 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"time"
+
+	"github.com/helv-io/skgate/internal/timefmt"
 )
 
 const repoURL = "https://github.com/helv-io/skgate"
@@ -31,7 +34,7 @@ const preamble = `# Changelog
 
 All notable changes to skgate are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-This file is written by ` + "`tools/changelog`" + `: when a version tag is pushed, a workflow adds that version's section and opens a pull request. See docs/development.md.
+This file is written by ` + "`tools/changelog`" + `: tools/release adds the new version's section and clears Unreleased. See docs/development.md.
 
 `
 
@@ -314,27 +317,40 @@ func main() {
 		}
 		write(*file, assemble("", secs, versions))
 	case *tag != "":
+		if !semver.MatchString(*tag) {
+			fmt.Fprintf(os.Stderr, "%s is not a release tag\n", *tag)
+			os.Exit(1)
+		}
 		i := -1
 		for k, t := range tags {
 			if t == *tag {
 				i = k
 			}
 		}
-		if i < 0 {
-			fmt.Fprintf(os.Stderr, "%s is not a release tag\n", *tag)
-			os.Exit(1)
-		}
 		old, _ := os.ReadFile(*file)
-		unreleased, secs, versions := splitFile(string(old))
+		_, secs, versions := splitFile(string(old))
 		for _, v := range versions {
 			if v == strings.TrimPrefix(*tag, "v") {
 				fmt.Println(*tag, "is already in", *file)
 				return
 			}
 		}
-		secs = append([]string{section(i)}, secs...)
+		var body string
+		if i >= 0 {
+			body = section(i)
+		} else {
+			// The tag is not in the repository yet (tools/release runs this
+			// before it commits and tags). Use the commits since the previous
+			// release, and today's date.
+			prev := ""
+			if len(tags) > 0 {
+				prev = tags[len(tags)-1]
+			}
+			body = render(*tag, timefmt.Date(time.Now()), commitEntries(prev, "HEAD"))
+		}
+		secs = append([]string{body}, secs...)
 		versions = append([]string{strings.TrimPrefix(*tag, "v")}, versions...)
-		write(*file, assemble(unreleased, secs, versions))
+		write(*file, assemble("", secs, versions))
 	default:
 		flag.Usage()
 		os.Exit(2)
