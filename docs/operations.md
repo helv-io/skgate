@@ -68,10 +68,10 @@ The `latest` image adds runtimes whose managed servers do their own TLS. Checked
 | Deno | yes | its own TLS library |
 | Go | yes | Go 1.24 or later |
 | Python from `uv` and `uvx` | yes | the interpreter bundles OpenSSL 3.5 |
-| Python 3 from the image (`pip`, `python3`) | no | Debian 12 links OpenSSL 3.0 |
-| .NET | no | uses the system OpenSSL 3.0 |
+| Python 3 from the image (`pip`, `python3`) | yes | Debian 13 links OpenSSL 3.5 |
+| .NET | yes | uses the system OpenSSL 3.5 |
 
-A server that does not offer the hybrid gets a classical exchange (X25519), which is how those runtimes behave today. Hybrid TLS protects recorded traffic, not signatures. Certificates and OIDC token signatures stay RSA or ECDSA until ML-DSA is supported by the providers and the libraries.
+The image is built on Debian 13 for that reason. A server that does not offer the hybrid still gets a classical exchange (X25519). Hybrid TLS protects recorded traffic, not signatures. Certificates and OIDC token signatures stay RSA or ECDSA until ML-DSA is supported by the providers and the libraries.
 
 ## Security notes
 
