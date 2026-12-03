@@ -103,6 +103,15 @@ What skgate is, in one wording used everywhere it is described (README, registry
 - Admin routes (`/admin/...`) work with and without a trailing slash through one router-level rewrite (`trimAdminSlash`); never add slash variants per page. It touches nothing outside `/admin` (`/mcp`, OAuth, `/.well-known`, `/v1` keep their own handling).
 - Database changes are additive and backward compatible. Existing upstreams keep working.
 
+## Post-quantum posture
+
+- TLS ends at the reverse proxy. skgate serves plain HTTP and issues no certificates.
+- skgate's own outbound TLS is Go `crypto/tls`. Go 1.24 and later offer X25519MLKEM768 by default. Never set `CurvePreferences`, a TLS `GODEBUG` flag or a custom curve list. Keep `go.mod` and the Dockerfile on a current Go patch.
+- In the full image, a managed server does its own TLS. Node.js 22.20+ and 24.5+, Bun, Deno, Go and `uv` Pythons offer the hybrid. The image's Python 3 and .NET use Debian 12's OpenSSL 3.0 and stay classical. Never document a runtime as hybrid without a handshake test.
+- skgate issues no JWTs. Access, refresh and virtual keys are random values stored as SHA-256. Cookies are HMAC-SHA256. Secrets at rest are AES-256-GCM, with scrypt for passphrases. These stay.
+- Signatures are RSA or ECDSA from the providers (OIDC IDs, `private_key_jwt`). They wait on ML-DSA in JOSE, `go-oidc` and `go-jose`. When it lands, add it to `assertionAlgs` and the OIDC algorithm filter.
+- Do not add X25519, Ed25519 or P-256 key generation, or a new signing path, without a reason in the commit message.
+
 ## Release
 
 The default branch is `master`. Raw links, templates and docs point at `master`, never `main`.
