@@ -22,6 +22,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/helv-io/skgate/internal/timefmt"
 )
 
 const repoURL = "https://github.com/helv-io/skgate"
@@ -344,7 +346,7 @@ func main() {
 			if len(tags) > 0 {
 				prev = tags[len(tags)-1]
 			}
-			body = render(*tag, time.Now().UTC().Format("2006-01-02"), commitEntries(prev, "HEAD"))
+			body = render(*tag, timefmt.Date(time.Now()), commitEntries(prev, "HEAD"))
 		}
 		secs = append([]string{body}, secs...)
 		versions = append([]string{strings.TrimPrefix(*tag, "v")}, versions...)
