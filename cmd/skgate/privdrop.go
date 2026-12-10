@@ -89,13 +89,30 @@ func needsDrop(euid int) bool { return euid == 0 }
 // needsChown reports whether an entry owned by curUID:curGID must be re-owned to uid:gid.
 func needsChown(curUID, curGID, uid, gid int) bool { return curUID != uid || curGID != gid }
 
+// ownerStamp records that the data directory (aside from managed upstream trees) belongs to uid:gid.
+// The next start reads it and the top of the directory instead of walking the tree.
+const ownerStamp = ".skgate-owner"
+
+// chownSeen, when set, is called for every path the data-dir walk visits. Tests use it.
+var chownSeen func(string)
+
 // chownTree recursively chowns root to uid:gid, touching only entries whose ownership differs.
-// Symlinks are not followed (lchown). It is best effort: errors are logged and counted, never fatal.
-func chownTree(root string, uid, gid int) (changed, failed int) {
+// Symlinks are not followed (lchown). skip, when set, keeps a path (and, for a directory,
+// everything under it) out of the walk. It is best effort: errors are logged and counted, never fatal.
+func chownTree(root string, uid, gid int, skip func(string, fs.DirEntry) bool) (changed, failed int) {
 	walkErr := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if chownSeen != nil {
+			chownSeen(p)
+		}
 		if err != nil {
 			log.Printf("privdrop: chown skip %s: %v", p, err)
 			failed++
+			return nil
+		}
+		if p != root && skip != nil && skip(p, d) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
 			return nil
 		}
 		fi, err := d.Info()
@@ -123,11 +140,103 @@ func chownTree(root string, uid, gid int) (changed, failed int) {
 	return changed, failed
 }
 
+// skipUpstream reports paths the data-dir chown must not touch: a managed upstream's own
+// directories, and anything already owned by a runner uid.
+func skipUpstream(managedDir, cacheDir string) func(string, fs.DirEntry) bool {
+	return func(p string, d fs.DirEntry) bool {
+		if fi, err := d.Info(); err == nil {
+			if u, _, ok := fileOwner(fi); ok && runnerID(u) {
+				return true
+			}
+		}
+		return managed.UpstreamPath(p, managedDir, cacheDir)
+	}
+}
+
+// ownershipCurrent reports whether dir can be left alone: the stamp names uid:gid and the
+// directory itself, plus each immediate child that is not an upstream tree, already matches.
+func ownershipCurrent(dir string, uid, gid int, managedDir, cacheDir string) bool {
+	su, sg, ok := readOwnerStamp(dir)
+	if !ok || su != uid || sg != gid {
+		return false
+	}
+	fi, err := os.Lstat(dir)
+	if err != nil {
+		return false
+	}
+	if cu, cg, ok := fileOwner(fi); !ok || needsChown(cu, cg, uid, gid) {
+		return false
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		fi, err := e.Info()
+		if err != nil {
+			return false
+		}
+		p := filepath.Join(dir, e.Name())
+		if u, _, ok := fileOwner(fi); ok && runnerID(u) {
+			continue
+		}
+		if managed.UpstreamPath(p, managedDir, cacheDir) {
+			continue
+		}
+		if cu, cg, ok := fileOwner(fi); !ok || needsChown(cu, cg, uid, gid) {
+			return false
+		}
+	}
+	return true
+}
+
+func readOwnerStamp(dir string) (uid, gid int, ok bool) {
+	b, err := os.ReadFile(filepath.Join(dir, ownerStamp))
+	if err != nil {
+		return 0, 0, false
+	}
+	u, g, found := strings.Cut(strings.TrimSpace(string(b)), ":")
+	if !found {
+		return 0, 0, false
+	}
+	uid, e1 := strconv.Atoi(u)
+	gid, e2 := strconv.Atoi(g)
+	if e1 != nil || e2 != nil || uid < 0 || gid < 0 {
+		return 0, 0, false
+	}
+	return uid, gid, true
+}
+
+func writeOwnerStamp(dir string, uid, gid int) error {
+	p := filepath.Join(dir, ownerStamp)
+	if err := os.WriteFile(p, []byte(fmt.Sprintf("%d:%d\n", uid, gid)), 0o600); err != nil {
+		return err
+	}
+	return os.Lchown(p, uid, gid)
+}
+
+// ownData chowns dir to uid:gid, except managed upstream trees, which keep their own owners.
+// When the stamp and the top of dir already match, it does not walk. A walk that fails to
+// re-own something does not write the stamp, so the next start tries again.
+func ownData(dir, managedDir, cacheDir string, uid, gid int) (changed, failed int) {
+	if ownershipCurrent(dir, uid, gid, managedDir, cacheDir) {
+		return 0, 0
+	}
+	changed, failed = chownTree(dir, uid, gid, skipUpstream(managedDir, cacheDir))
+	if failed == 0 {
+		if err := writeOwnerStamp(dir, uid, gid); err != nil {
+			log.Printf("privdrop: owner stamp %s: %v", dir, err)
+		}
+	}
+	return changed, failed
+}
+
 // prepareAndDrop is called at startup. If the process is not root (for example compose sets
-// `user:`), it does nothing. If root, it creates and chowns the data dir to PUID:PGID and then
-// permanently drops to that identity. It returns an error if the drop cannot be completed and
-// verified; the caller must then refuse to serve.
-func prepareAndDrop(dbPath string) error {
+// `user:`), it does nothing. If root, it creates and chowns the data dir to PUID:PGID, gives
+// managed upstream directories back to their runners (as root, so a private subdirectory can
+// be entered), and then permanently drops to that identity. It returns an error if the drop
+// cannot be completed and verified; the caller must then refuse to serve.
+func prepareAndDrop(dbPath, managedDir, cacheDir string) error {
 	if !needsDrop(os.Geteuid()) {
 		log.Printf("privdrop: running as uid=%d gid=%d, no chown/drop needed", os.Geteuid(), os.Getegid())
 		return nil
@@ -140,14 +249,30 @@ func prepareAndDrop(dbPath string) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		log.Printf("privdrop: mkdir %s: %v (continuing)", dir, err)
 	}
-	changed, failed := chownTree(dir, uid, gid)
-	switch {
-	case failed > 0:
-		log.Printf("privdrop: WARNING data dir %s: %d entries re-owned to %d:%d, %d failed (server may not be able to write)", dir, changed, uid, gid, failed)
-	case changed > 0:
-		log.Printf("privdrop: data dir %s: re-owned %d entries to %d:%d", dir, changed, uid, gid)
-	default:
+	if ownershipCurrent(dir, uid, gid, managedDir, cacheDir) {
 		log.Printf("privdrop: data dir %s already owned by %d:%d", dir, uid, gid)
+	} else {
+		changed, failed := ownData(dir, managedDir, cacheDir, uid, gid)
+		switch {
+		case failed > 0:
+			log.Printf("privdrop: WARNING data dir %s: %d entries re-owned to %d:%d, %d failed (server may not be able to write)", dir, changed, uid, gid, failed)
+		case changed > 0:
+			log.Printf("privdrop: data dir %s: re-owned %d entries to %d:%d", dir, changed, uid, gid)
+		default:
+			log.Printf("privdrop: data dir %s already owned by %d:%d", dir, uid, gid)
+		}
+	}
+	if config.ManagedAvailable() {
+		walked, present, rerr := managed.RestoreOwned(managedDir, cacheDir, uid, gid)
+		if rerr != nil {
+			log.Printf("privdrop: WARNING giving managed directories back: %v", rerr)
+		}
+		switch {
+		case walked > 0:
+			log.Printf("privdrop: gave %d managed directories back to their upstreams", walked)
+		case present > 0:
+			log.Printf("privdrop: managed directories already with their upstreams")
+		}
 	}
 	if err := dropPrivileges(uid, gid, config.ManagedAvailable()); err != nil {
 		return err

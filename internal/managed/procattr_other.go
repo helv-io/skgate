@@ -20,4 +20,6 @@ func groupAlive(pid int) bool { return false }
 
 func ownerOf(fs.FileInfo) (int, bool) { return 0, false }
 
+func idsOf(fs.FileInfo) (int, int, bool) { return 0, 0, false }
+
 func lchown(string, int, int) error { return nil }

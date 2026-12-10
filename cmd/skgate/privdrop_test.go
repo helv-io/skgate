@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -76,14 +77,14 @@ func TestChownTreeNoopWhenOwnerMatches(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "a", "b", "f"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	changed, failed := chownTree(dir, os.Getuid(), os.Getgid())
+	changed, failed := chownTree(dir, os.Getuid(), os.Getgid(), nil)
 	if changed != 0 || failed != 0 {
 		t.Fatalf("changed=%d failed=%d, want 0 0", changed, failed)
 	}
 }
 
 func TestChownTreeMissingDirIsNotFatal(t *testing.T) {
-	_, failed := chownTree(filepath.Join(t.TempDir(), "nope"), 1000, 1000)
+	_, failed := chownTree(filepath.Join(t.TempDir(), "nope"), 1000, 1000, nil)
 	if failed == 0 {
 		t.Log("missing dir reported without failure count (ok)")
 	}
@@ -99,7 +100,7 @@ func TestChownTreeAsRoot(t *testing.T) {
 	if err := os.WriteFile(f, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	changed, failed := chownTree(dir, 1234, 5678)
+	changed, failed := chownTree(dir, 1234, 5678, nil)
 	if failed != 0 || changed != 2 {
 		t.Fatalf("changed=%d failed=%d", changed, failed)
 	}
@@ -107,7 +108,7 @@ func TestChownTreeAsRoot(t *testing.T) {
 	if u, g, ok := fileOwner(fi); ok && (u != 1234 || g != 5678) {
 		t.Fatalf("owner %d:%d", u, g)
 	}
-	if c, _ := chownTree(dir, 1234, 5678); c != 0 {
+	if c, _ := chownTree(dir, 1234, 5678, nil); c != 0 {
 		t.Fatalf("second pass changed %d, want 0", c)
 	}
 }
@@ -116,7 +117,7 @@ func TestPrepareAndDropSkipsWhenNotRoot(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("would drop privileges of the test process")
 	}
-	if err := prepareAndDrop(filepath.Join(t.TempDir(), "x.db")); err != nil {
+	if err := prepareAndDrop(filepath.Join(t.TempDir(), "x.db"), "", ""); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -148,4 +149,199 @@ func TestPrivateDBTakesAwayGroupAndOtherAccess(t *testing.T) {
 			t.Errorf("%s: %v", f, fi.Mode().Perm())
 		}
 	}
+}
+
+func TestOwnershipCurrentNeedsStampAndTop(t *testing.T) {
+	dir := t.TempDir()
+	uid, gid := os.Getuid(), os.Getgid()
+	if ownershipCurrent(dir, uid, gid, "", "") {
+		t.Fatal("missing stamp must not count as done")
+	}
+	if err := os.WriteFile(filepath.Join(dir, ownerStamp), []byte("5:5\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if ownershipCurrent(dir, uid, gid, "", "") {
+		t.Fatal("a stamp for another id must not count")
+	}
+	if err := os.WriteFile(filepath.Join(dir, ownerStamp), []byte(itoa(uid)+":"+itoa(gid)+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !ownershipCurrent(dir, uid, gid, "", "") {
+		t.Fatal("stamp and top match")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "extra"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !ownershipCurrent(dir, uid, gid, "", "") {
+		t.Fatal("a child we already own must not force a walk")
+	}
+}
+
+func itoa(n int) string {
+	return strconv.Itoa(n)
+}
+
+func TestOwnDataSkipsWalkWhenStampMatches(t *testing.T) {
+	dir := t.TempDir()
+	uid, gid := os.Getuid(), os.Getgid()
+	nested := filepath.Join(dir, "sub", "f")
+	if err := os.MkdirAll(filepath.Dir(nested), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(nested, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	chownSeen = func(string) { n++ }
+	t.Cleanup(func() { chownSeen = nil })
+	if _, failed := ownData(dir, "", "", uid, gid); failed != 0 || n == 0 {
+		t.Fatalf("first pass failed=%d seen=%d", failed, n)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ownerStamp)); err != nil {
+		t.Fatal(err)
+	}
+	n = 0
+	changed, failed := ownData(dir, "", "", uid, gid)
+	if changed != 0 || failed != 0 || n != 0 {
+		t.Fatalf("second pass changed=%d failed=%d seen=%d", changed, failed, n)
+	}
+}
+
+func TestChownTreeDoesNotDescendIntoUpstreamPaths(t *testing.T) {
+	dir := t.TempDir()
+	managedDir := filepath.Join(dir, "managed")
+	cacheDir := filepath.Join(dir, "cache", "managed")
+	data := filepath.Join(managedDir, "vault", "home", ".config", "CLI Tool", "data.json")
+	source := filepath.Join(managedDir, "vault", "source")
+	cacheFile := filepath.Join(cacheDir, "vault", "npm", "pkg")
+	db := filepath.Join(dir, "skgate.db")
+	for _, p := range []string{data, source, cacheFile, db} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seen := map[string]bool{}
+	chownSeen = func(p string) { seen[p] = true }
+	t.Cleanup(func() { chownSeen = nil })
+	if _, failed := chownTree(dir, os.Getuid(), os.Getgid(), skipUpstream(managedDir, cacheDir)); failed != 0 {
+		t.Fatalf("failed=%d", failed)
+	}
+	if seen[data] || seen[cacheFile] {
+		t.Fatalf("walk entered an upstream tree: data=%v cache=%v", seen[data], seen[cacheFile])
+	}
+	if !seen[source] || !seen[db] {
+		t.Fatalf("walk missed skgate's own files: source=%v db=%v", seen[source], seen[db])
+	}
+}
+
+func TestDataChownLeavesUpstreamTreesAsRoot(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root")
+	}
+	dir := t.TempDir()
+	managedDir := filepath.Join(dir, "managed")
+	cacheDir := filepath.Join(dir, "cache", "managed")
+	home := filepath.Join(managedDir, "vault", "home")
+	private := filepath.Join(home, ".config", "CLI Tool")
+	data := filepath.Join(private, "data.json")
+	kept := filepath.Join(private, "kept")
+	odd := filepath.Join(managedDir, "vault", "extra", "nested")
+	source := filepath.Join(managedDir, "vault", "source")
+	cacheFile := filepath.Join(cacheDir, "vault", "npm", "pkg")
+	db := filepath.Join(dir, "skgate.db")
+	for _, p := range []string{data, kept, odd, source, cacheFile, db} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const runner = 61153
+	for _, p := range []string{home, filepath.Join(home, ".config"), private, filepath.Join(cacheDir, "vault"), filepath.Dir(cacheFile)} {
+		if err := os.Lchown(p, runner, runner); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(private, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Lchown(kept, runner, runner); err != nil {
+		t.Fatal(err)
+	}
+	// A runner-owned directory that is not one of the known names is still left alone.
+	if err := os.Lchown(filepath.Dir(odd), runner, runner); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Lchown(odd, runner, runner); err != nil {
+		t.Fatal(err)
+	}
+	// data.json and the cache file stay root-owned, inside trees the global pass must not enter.
+	seen := map[string]bool{}
+	chownSeen = func(p string) { seen[p] = true }
+	t.Cleanup(func() { chownSeen = nil })
+	if _, failed := ownData(dir, managedDir, cacheDir, 1000, 1000); failed != 0 {
+		t.Fatalf("failed=%d", failed)
+	}
+	if u, g := mustOwner(t, data); u != 0 || g != 0 {
+		t.Fatalf("global pass re-owned upstream data.json to %d:%d", u, g)
+	}
+	if u, g := mustOwner(t, kept); u != runner || g != runner {
+		t.Fatalf("global pass re-owned runner file to %d:%d", u, g)
+	}
+	if u, g := mustOwner(t, odd); u != runner || g != runner {
+		t.Fatalf("global pass re-owned runner tree to %d:%d", u, g)
+	}
+	if u, g := mustOwner(t, cacheFile); u != 0 || g != 0 {
+		t.Fatalf("global pass re-owned cache file to %d:%d", u, g)
+	}
+	if u, g := mustOwner(t, source); u != 1000 || g != 1000 {
+		t.Fatalf("source %d:%d, want 1000:1000", u, g)
+	}
+	if u, g := mustOwner(t, db); u != 1000 || g != 1000 {
+		t.Fatalf("db %d:%d, want 1000:1000", u, g)
+	}
+	if seen[data] || seen[kept] || seen[cacheFile] || seen[odd] {
+		t.Fatal("walk entered an upstream tree")
+	}
+	if fi, err := os.Lstat(private); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Fatalf("private dir mode %v %v", fi, err)
+	}
+	seen = map[string]bool{}
+	if changed, failed := ownData(dir, managedDir, cacheDir, 1000, 1000); changed != 0 || failed != 0 || len(seen) != 0 {
+		t.Fatalf("second pass changed=%d failed=%d seen=%d", changed, failed, len(seen))
+	}
+	// A new top-level file forces one more walk, which still leaves the upstream tree alone.
+	extra := filepath.Join(dir, "extra")
+	if err := os.WriteFile(extra, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Lchown(extra, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, failed := ownData(dir, managedDir, cacheDir, 1000, 1000); failed != 0 {
+		t.Fatal(failed)
+	}
+	if u, _ := mustOwner(t, extra); u != 1000 {
+		t.Fatalf("extra %d", u)
+	}
+	if u, _ := mustOwner(t, data); u != 0 {
+		t.Fatalf("upstream file changed on the forced walk: %d", u)
+	}
+}
+
+func mustOwner(t *testing.T, path string) (int, int) {
+	t.Helper()
+	fi, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, g, ok := fileOwner(fi)
+	if !ok {
+		t.Fatalf("no owner for %s", path)
+	}
+	return u, g
 }

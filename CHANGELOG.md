@@ -12,6 +12,7 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 ### Fixed
 
+- A restart no longer gives a managed upstream's files to the skgate user, so the upstream keeps access to its own directory, and startup no longer walks those trees
 - Suggest configuration installs a program the server starts but does not ship, puts it on PATH, and logs out before logging in at startup so a saved login is not reused
 
 ## [0.30.0] - 2026-12-03

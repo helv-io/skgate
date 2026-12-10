@@ -38,7 +38,7 @@ func main() {
 	}
 	cfg := config.Load()
 	// Container starts as root so the data dir can be chowned, then we drop to PUID:PGID.
-	if err := prepareAndDrop(cfg.DBPath); err != nil {
+	if err := prepareAndDrop(cfg.DBPath, cfg.ManagedDir, cfg.ManagedCacheDir); err != nil {
 		log.Fatalf("refusing to start: %v", err)
 	}
 	if err := refuseNobody(os.Geteuid(), os.Getegid()); err != nil {

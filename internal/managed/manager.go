@@ -36,6 +36,12 @@ type Options struct {
 	Environ    func() []string // parent environment, default os.Environ
 	Version    string          // skgate version, sent as clientInfo
 	RunAs      *RunAs          // identity of children; nil = same as skgate (see DetectRunAs)
+	// Group is the gid of a directory handed to an upstream (skgate's own group, so it can still
+	// enter). Zero means the current egid, which is correct once privileges have been dropped.
+	Group int
+	// Owner is the uid of files skgate itself must be able to read (the hand-back record).
+	// Zero means the current euid.
+	Owner int
 	// OnToolsChanged, when set, is called (in the background) after an upstream's tool list changed.
 	OnToolsChanged func(alias string)
 
@@ -107,6 +113,7 @@ type Manager struct {
 	cancel context.CancelFunc
 	idMu   sync.Mutex
 	ids    map[string]int // runner uid per alias (see runner)
+	handMu sync.Mutex     // .handed.json
 }
 
 // NewManager returns a manager. It starts a small janitor goroutine; call Shutdown to end it.
