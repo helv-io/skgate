@@ -352,7 +352,7 @@ Set these under `environment:` or in an `env_file`. Placeholders are in [`.env.e
 
 Grok needs no variables. Sign in on the status page. Model aliases are the **Aliases** control on that card.
 
-Everything lives in `/data` (`skgate.db`, `secrets.key`): back up both.
+Everything lives in `/data` (`skgate.db`, `secrets.key`): back up both. A start as root sets that directory to `PUID`:`PGID`. A managed upstream's own directories stay with that upstream, and a restart does not walk them again.
 
 ## Reverse proxy
 

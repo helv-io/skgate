@@ -26,7 +26,8 @@ COPY . .
 ARG PKG=github.com/helv-io/skgate/internal/config
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/skgate-full ./cmd/skgate \
  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X ${PKG}.Edition=slim" -o /out/skgate-slim ./cmd/skgate
-# /data: default owner of a fresh named volume; on start skgate re-owns it to PUID:PGID anyway.
+# /data: default owner of a fresh named volume. On start skgate re-owns it to PUID:PGID,
+# except each managed upstream's own directories, which stay with that upstream.
 RUN mkdir -p /out/data /out/data/cache
 
 FROM gcr.io/distroless/static:nonroot AS slim

@@ -92,47 +92,6 @@ func (m *Manager) RunnerOf(alias string) string {
 // confine puts cmd in its own process group and, when skgate can switch users, under alias's runner identity.
 func (m *Manager) confine(cmd *exec.Cmd, alias string) { setGroup(cmd, m.runner(alias)) }
 
-// handOver creates dir and gives it and everything below it to alias's runner, so its children can
-// write there. The directory gets mode 0750 with skgate's own group: skgate can still read it, and
-// no other runner can enter it. It is a no-op beyond MkdirAll without a runner identity, and cheap
-// once done: the top directory is re-owned last, so an interrupted run is picked up again, and a
-// directory left by an older release (owned by nobody, mode 0755) is taken over on the next start.
-func (m *Manager) handOver(dir, alias string) error {
-	_, statErr := os.Lstat(dir)
-	created := statErr != nil
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	as := m.runner(alias)
-	if as == nil {
-		return nil
-	}
-	if !created {
-		if fi, err := os.Lstat(dir); err == nil {
-			if uid, ok := ownerOf(fi); ok && uid == as.UID && fi.Mode().Perm() == 0o750 {
-				return nil
-			}
-		}
-		var first error
-		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-			if err != nil || p == dir {
-				return nil
-			}
-			if e := lchown(p, as.UID, as.GID); e != nil && first == nil {
-				first = e
-			}
-			return nil
-		})
-		if first != nil {
-			return first
-		}
-	}
-	if err := os.Chmod(dir, 0o750); err != nil {
-		return err
-	}
-	return lchown(dir, as.UID, os.Getegid())
-}
-
 // traversable lets the runner walk down to path: every directory skgate owns from path upwards
 // gets the "others may enter" bit. Nothing becomes listable or readable by that, and skgate's own
 // files are private (0600), so the database and the key file stay out of reach.

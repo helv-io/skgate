@@ -28,4 +28,4 @@ pattern = '"identifier": "[^"]*:([0-9][^"]*?)(?:-slim)?"'
 
 # Skips that are the same in CI: these need root or a runtime that is installed only in the image. Anything else that skips fails the run.
 [no-skips]
-allow = ['SKIP: (TestChownTreeAsRoot|TestRunnersAreSeparatedAsRoot|TestE2E\w*)']
+allow = ['SKIP: (TestChownTreeAsRoot|TestDataChownLeavesUpstreamTreesAsRoot|TestHandBackFixesNestedPrivateFilesAsRoot|TestRunnersAreSeparatedAsRoot|TestE2E\w*)']
