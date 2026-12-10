@@ -6,6 +6,8 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-10
+
 ### Changed
 
 - Full image: Node.js 26, Go 1.26.12, Deno 2.9.9
@@ -815,7 +817,8 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 - Requires Go 1.24
 
-[Unreleased]: https://github.com/helv-io/skgate/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/helv-io/skgate/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/helv-io/skgate/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/helv-io/skgate/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/helv-io/skgate/compare/v0.28.1...v0.29.0
 [0.28.1]: https://github.com/helv-io/skgate/compare/v0.28.0...v0.28.1
