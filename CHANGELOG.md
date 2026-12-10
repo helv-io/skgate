@@ -6,6 +6,10 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 ## [Unreleased]
 
+### Changed
+
+- Full image: Node.js 26, Go 1.26.12, Deno 2.9.9
+
 ### Fixed
 
 - Suggest configuration installs a program the server starts but does not ship, puts it on PATH, and logs out before logging in at startup so a saved login is not reused
