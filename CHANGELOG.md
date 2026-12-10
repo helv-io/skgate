@@ -6,6 +6,12 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-10
+
+### Fixed
+
+- A restart no longer gives a managed upstream's files to the skgate user, so the upstream keeps access to its own directory, and startup no longer walks those trees
+
 ## [0.31.0] - 2026-12-10
 
 ### Changed
@@ -14,7 +20,6 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 ### Fixed
 
-- A restart no longer gives a managed upstream's files to the skgate user, so the upstream keeps access to its own directory, and startup no longer walks those trees
 - Suggest configuration installs a program the server starts but does not ship, puts it on PATH, and logs out before logging in at startup so a saved login is not reused
 
 ## [0.30.0] - 2026-12-03
@@ -818,7 +823,8 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 - Requires Go 1.24
 
-[Unreleased]: https://github.com/helv-io/skgate/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/helv-io/skgate/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/helv-io/skgate/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/helv-io/skgate/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/helv-io/skgate/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/helv-io/skgate/compare/v0.28.1...v0.29.0
