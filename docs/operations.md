@@ -63,7 +63,7 @@ The `latest` image adds runtimes whose managed servers do their own TLS. Checked
 
 | Runtime | Offers X25519MLKEM768 | Why |
 | --- | --- | --- |
-| Node.js 24, npm, pnpm | yes | bundled OpenSSL 3.5 |
+| Node.js 26 | yes | bundled OpenSSL 3.5 |
 | Bun | yes | its own TLS library |
 | Deno | yes | its own TLS library |
 | Go | yes | Go 1.24 or later |

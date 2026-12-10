@@ -94,6 +94,13 @@ func TestPrivateRepoAnswersAnAuthError(t *testing.T) {
 	}
 }
 
+func TestCLIHintPathsSkipTests(t *testing.T) {
+	got := strings.Join(cliHintPaths([]string{"README.md", "src/utils/cli.ts", "src/utils/bw-cli.ts", "src/spawn_helper.py", "tests/cli.spec.ts", "src/index.ts", "logo.png"}), ",")
+	if got != "src/utils/cli.ts,src/utils/bw-cli.ts,src/spawn_helper.py" {
+		t.Fatal(got)
+	}
+}
+
 func TestPromptNamesNodeEntryRule(t *testing.T) {
 	if !strings.Contains(SystemPrompt, "scripts.start") || !strings.Contains(SystemPrompt, "dist/src/index.js") {
 		t.Fatal("the system prompt lacks the Node entry rule")

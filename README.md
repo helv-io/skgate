@@ -139,9 +139,9 @@ Needs the `latest` image and an MCP helper model from any ready provider. The fi
    | `pypi:mcp-server-time` | PyPI package, `uvx` |
    | `https://github.com/example-org/notes-mcp` | git repo: clone, install, run (private: Suggest asks for a token) |
 
-2. **Suggest configuration**. skgate fetches the README and manifests (`package.json`, `pyproject.toml`, `server.json`).
+2. **Suggest configuration**. skgate fetches the README and manifests (`package.json`, `pyproject.toml`, `server.json`), and source that starts another program.
 
-   The MCP helper model proposes the command, args, install step, and env names (secret or not, required or optional). The **Manual configuration** fields fill in, with a confidence and any warnings.
+   The MCP helper model proposes the command, args, install step, and env names (secret or not, required or optional). A program the project does not install is added to the install step, put on PATH, and logged out and back in at startup. The **Manual configuration** fields fill in, with a confidence and any warnings.
 
    Nothing is saved yet. Set the variables the server needs.
 
