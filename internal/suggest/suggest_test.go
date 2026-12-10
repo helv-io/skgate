@@ -629,6 +629,50 @@ func TestPromptNamesGoRule(t *testing.T) {
 	}
 }
 
+// A server that shells out to a CLI the project does not install gets a local install, a startup
+// line that logs out before logging in, and env names that line reads. A session the line mints
+// is not asked of the operator. The script is one argument, longer than a normal flag.
+func TestPromptCoversExternalPrograms(t *testing.T) {
+	for _, need := range []string{"spawn", "execFile", "node_modules/.bin", ".venv/bin", "logout", "Do not append || true to login", "semicolons", "passwordenv", "character for character", "do not copy these names", "config server"} {
+		if !strings.Contains(SystemPrompt, need) {
+			t.Errorf("system prompt lacks %q", need)
+		}
+	}
+	if !strings.Contains(ExplorePrompt, "spawn") || !strings.Contains(ExplorePrompt, "execFile") {
+		t.Fatal("explore prompt does not ask for programs the server starts")
+	}
+}
+
+func TestShellBootstrapKeepsScriptInputsAndDropsMintedSession(t *testing.T) {
+	src, _ := ParseSource("https://github.com/acme/tool")
+	doc := Context{Kind: KindGit, Name: "acme/tool", Files: []File{{"README.md", "Install the CLI: npm install -g @example/tool-cli\nSet TOOL_TOKEN. tool unlock --passwordenv"}}}
+	script := `export PATH="$PWD/node_modules/.bin:$PATH"; tool logout >/dev/null 2>&1; tool login >/dev/null; export TOOL_SESSION="$(tool unlock --passwordenv TOOL_PASSWORD --raw)"; exec node dist/index.js`
+	if len(script) < 400 {
+		script += strings.Repeat(" ", 400-len(script))
+	}
+	in := fmt.Sprintf(`{"alias":"tool","transport":"stdio","command":"sh","args":["-c",%q],"env":[{"name":"TOOL_TOKEN","description":"token","secret":true,"required":true},{"name":"TOOL_PASSWORD","description":"password","secret":true,"required":true},{"name":"TOOL_SESSION","description":"session","secret":true,"required":true},{"name":"INVENTED_VAR","description":"","secret":false,"required":false}],"headers":[],"install":"npm install && npm run build && npm install @example/tool-cli","startup_secs":90,"notes":[],"warnings":[],"confidence":"medium"}`, script)
+	r, err := Validate(in, src, doc, append(append([]string{}, runners...), "sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Command != "sh" || len(r.Args) != 2 || r.Args[0] != "-c" || !strings.Contains(r.Args[1], "tool logout") || strings.Contains(r.Args[1], "|| true") || !strings.Contains(r.Install, "@example/tool-cli") {
+		t.Fatalf("%+v", r)
+	}
+	names := map[string]bool{}
+	for _, e := range r.Env {
+		names[e.Name] = true
+	}
+	if !names["TOOL_TOKEN"] || !names["TOOL_PASSWORD"] || names["TOOL_SESSION"] || names["INVENTED_VAR"] {
+		t.Fatalf("env = %+v", r.Env)
+	}
+	if !strings.Contains(strings.Join(r.Notes, "|"), "TOOL_SESSION is set at startup") {
+		t.Fatalf("notes: %v", r.Notes)
+	}
+	if !strings.Contains(strings.Join(r.Warnings, "|"), "INVENTED_VAR was dropped") {
+		t.Fatalf("warnings: %v", r.Warnings)
+	}
+}
+
 // githubAuthServer answers the README for the tokens in ok (an empty entry allows anonymous requests),
 // 401 for a bad bearer token and 404 for anything else.
 func githubAuthServer(t *testing.T, ok ...string) (*Fetcher, *rewrite) {
