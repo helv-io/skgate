@@ -1,5 +1,5 @@
 name: Go toolchain with caches
-description: Installs the Go release go.mod names as its toolchain (the 1.26 line the Dockerfile builds with) and restores the module and build caches (saved per commit, restored from the newest earlier one).
+description: Installs the Go release go.mod names as its toolchain (the 1.27 line the Dockerfile builds with) and restores the module and build caches (saved per commit, restored from the newest earlier one).
 runs:
   using: composite
   steps:

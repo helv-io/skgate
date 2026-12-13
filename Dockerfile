@@ -9,11 +9,11 @@
 #   docker build --target slim -t skgate:slim .
 #   docker build -t skgate:latest .
 
-ARG GO_VERSION=1.26.12
+ARG GO_VERSION=1.27.5
 ARG NODE_VERSION=26
-ARG UV_VERSION=0.12
+ARG UV_VERSION=0.13
 ARG DOTNET_VERSION=10.0
-ARG GO_RUNTIME_VERSION=1.26.12
+ARG GO_RUNTIME_VERSION=1.27.5
 ARG BUN_VERSION=1.4
 ARG DENO_VERSION=2.9.9
 ARG PNPM_VERSION=12
@@ -52,7 +52,7 @@ FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS dotnet
 
 # Go toolchain for managed Go servers, without the docs, tests and samples.
-FROM golang:${GO_RUNTIME_VERSION}-bookworm AS gotool
+FROM golang:${GO_RUNTIME_VERSION}-trixie AS gotool
 RUN rm -rf /usr/local/go/doc /usr/local/go/test /usr/local/go/misc /usr/local/go/api
 
 FROM oven/bun:${BUN_VERSION}-debian AS bun
