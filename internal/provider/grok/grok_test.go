@@ -133,7 +133,7 @@ func TestHeadersOnlyForGrokHosts(t *testing.T) {
 	if c.Headers("https://cli-chat-proxy.grok.com/v1")["x-xai-token-auth"] != "xai-grok-cli" {
 		t.Fatal("grok.com hosts need the CLI headers")
 	}
-	for _, b := range []string{"https://api.x.ai/v1", "https://notgrok.com.evil.example/v1", "http://127.0.0.1:1/v1"} {
+	for _, b := range []string{"https://api.x.ai/v1", "https://api.grok.com/v1", "https://notgrok.com.evil.example/v1", "http://127.0.0.1:1/v1"} {
 		if h := c.Headers(b); len(h) != 0 {
 			t.Fatalf("%s got headers %v", b, h)
 		}

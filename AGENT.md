@@ -54,7 +54,7 @@ What skgate is, in one wording used everywhere it is described (README, registry
 - No icons anywhere in the UI: no icon fonts, no symbol or emoji glyphs (a "more" menu says More, a warning says Warning). A thing is shown to be tappable with text and styling: a button-like box, a hint line, hover, focus and pressed states.
 - SI naming rule: write "SI" (SuperIntelligence) instead of "AI" only in text that is entirely ours: UI copy, tooltips, docs, descriptions and disclaimers. Never rename an identifier, file name, config key, JSON key, environment variable, database column, URL, API path or parameter, or anything external. "AI" stays in:
   - Company and product names: OpenAI, OpenAI-compatible, Google AI Studio, xAI, SpaceXAI (they are names, not our wording).
-  - URLs and hostnames: `aistudio.google.com`, `glama.ai`, `claude.ai`, `x.ai`, `api.mistral.ai`, `openrouter.ai`, `auth.x.ai`, `api.x.ai` (they would break).
+  - URLs and hostnames: `aistudio.google.com`, `glama.ai`, `claude.ai`, `x.ai`, `api.mistral.ai`, `openrouter.ai`, `auth.x.ai`, `api.x.ai`, `api.grok.com` (they would break).
   - Go identifiers and the JSON field the page script reads (`AI`, `AIWhy`, `"ai"`, `"aiWhy"` in the OpenAPI screens): renaming gains nothing and could break a cached script.
   - External protocol, spec and schema identifiers, for example the Glama schema URL `https://glama.ai/mcp/schemas/server.json`, and quoted third-party text.
   The tests `TestDocsSaySINotAI` and `TestScreensSaySINotAI` check text only.

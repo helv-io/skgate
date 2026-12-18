@@ -82,7 +82,7 @@ const (
 	DefaultClientID = "b1a00492-073a-47ea-816f-4c329264a828"
 	DefaultScopes   = "openid profile email offline_access grok-cli:access api:access conversations:read conversations:write"
 	DefaultIssuer   = "https://auth.x.ai"
-	DefaultBase     = "https://api.x.ai/v1"
+	DefaultBase     = "https://api.grok.com/v1"
 	DefaultFallback = "https://cli-chat-proxy.grok.com/v1"
 )
 
@@ -119,10 +119,14 @@ func (c *Client) DefaultBase() string { return strings.TrimRight(c.Base, "/") }
 // DefaultFallback implements provider.Provider.
 func (c *Client) DefaultFallback() string { return strings.TrimRight(c.Fallback, "/") }
 
-// Headers implements provider.Provider: the CLI headers for the grok.com hosts.
+// Headers implements provider.Provider: the CLI headers for the grok.com hosts, except the public API.
 func (c *Client) Headers(base string) map[string]string {
-	if u, err := url.Parse(base); err == nil && strings.HasSuffix(u.Hostname(), "grok.com") {
-		return cliHeaders
+	// api.grok.com is the public developer API (formerly api.x.ai) and gets no CLI headers.
+	if u, err := url.Parse(base); err == nil {
+		host := strings.ToLower(u.Hostname())
+		if strings.HasSuffix(host, "grok.com") && host != "api.grok.com" {
+			return cliHeaders
+		}
 	}
 	return nil
 }
