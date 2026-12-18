@@ -6,6 +6,10 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 ## [Unreleased]
 
+### Changed
+
+- The default Grok API base is now `https://api.grok.com/v1`, the new address of the public Grok API (formerly `api.x.ai`). The Grok CLI headers are still sent only to the CLI proxy hosts, not to `api.grok.com`
+
 ## [0.32.0] - 2026-12-10
 
 ### Fixed
