@@ -6,9 +6,15 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 ## [Unreleased]
 
+## [0.32.1] - 2026-12-17
+
 ### Changed
 
-- The default Grok API base is now `https://api.grok.com/v1`, the new address of the public Grok API (formerly `api.x.ai`). The Grok CLI headers are still sent only to the CLI proxy hosts, not to `api.grok.com`
+- Use api.grok.com as the default Grok API base (#53)
+
+### Security
+
+- go-jose v4.1.9 closes a denial of service when parsing JWKs with RSA keys (GO-2026-6810). golang.org/x/net v0.65.0 clears GO-2026-7051 and GO-2026-7052
 
 ## [0.32.0] - 2026-12-10
 
@@ -827,7 +833,8 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 - Requires Go 1.24
 
-[Unreleased]: https://github.com/helv-io/skgate/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/helv-io/skgate/compare/v0.32.1...HEAD
+[0.32.1]: https://github.com/helv-io/skgate/compare/v0.32.0...v0.32.1
 [0.32.0]: https://github.com/helv-io/skgate/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/helv-io/skgate/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/helv-io/skgate/compare/v0.29.0...v0.30.0
