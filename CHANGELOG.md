@@ -6,6 +6,8 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-29
+
 ### Fixed
 
 - Unused uv and npm cache entries of a managed server are pruned while it is stopped, so reinstalls no longer leave old environments on disk
@@ -837,7 +839,8 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 - Requires Go 1.24
 
-[Unreleased]: https://github.com/helv-io/skgate/compare/v0.32.1...HEAD
+[Unreleased]: https://github.com/helv-io/skgate/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/helv-io/skgate/compare/v0.32.1...v0.33.0
 [0.32.1]: https://github.com/helv-io/skgate/compare/v0.32.0...v0.32.1
 [0.32.0]: https://github.com/helv-io/skgate/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/helv-io/skgate/compare/v0.30.0...v0.31.0
