@@ -10,7 +10,7 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 ### Fixed
 
-- A managed server start or restart reuses its cached uv and npm environment; unused entries are pruned after an update and after the server has stayed stopped
+- A managed server start or restart reuses its package cache; the cache is cleared on update and deleted when the server is removed
 
 ## [0.33.0] - 2026-12-29
 
