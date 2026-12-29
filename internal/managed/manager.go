@@ -252,8 +252,8 @@ func (m *Manager) StartAlways(specs []Spec) {
 			m.o.Logf("managed[%s]: not started: %v", s.Alias, err)
 		}
 	}
-	// On-demand caches and leftover directories: prune in the background so boot is not held.
-	// Always-on servers prune in runOnce before the child starts.
+	// Leftover .old-* dirs and caches of aliases with no configured upstream.
+	// Configured servers keep their cache so a warm start stays fast.
 	m.bg(func(context.Context) { m.PruneStoppedCaches() })
 }
 

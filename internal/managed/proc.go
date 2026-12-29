@@ -106,6 +106,7 @@ type Proc struct {
 	updMu        sync.Mutex
 	cacheMu      sync.Mutex // serializes cache prune against start
 	lastPrune    time.Time
+	stoppedAt    time.Time // when the process last became stopped or failed; zero while starting or running
 
 	sessions map[string]*Session
 	pending  map[int64]*pendingCall
@@ -118,7 +119,8 @@ type Proc struct {
 func newProc(m *Manager, spec Spec) *Proc {
 	p := &Proc{m: m, alias: spec.Alias, ring: NewRing(m.o.LogLines), state: StateStopped,
 		changed: make(chan struct{}), sessions: map[string]*Session{}, pending: map[int64]*pendingCall{},
-		tokens: map[string]*pendingCall{}, srvReqs: map[string]*serverReq{}, lastActive: time.Now()}
+		tokens: map[string]*pendingCall{}, srvReqs: map[string]*serverReq{}, lastActive: time.Now(),
+		stoppedAt: time.Now()}
 	p.applySpec(spec)
 	p.loadLogs()
 	return p
@@ -263,6 +265,7 @@ func (p *Proc) start(h startHint, explicit bool) error {
 	p.sup = sup
 	p.crashes = 0
 	p.state, p.phase = StateStarting, ""
+	p.stoppedAt = time.Time{}
 	p.notifyLocked()
 	p.mu.Unlock()
 	go p.supervise(ctx, sup.done, h)
@@ -295,6 +298,9 @@ func (p *Proc) stopLocked(hold bool) {
 	if p.state != StateFailed || sup != nil {
 		p.state, p.phase = StateStopped, ""
 		p.pid, p.startedAt = 0, time.Time{}
+	}
+	if p.stoppedAt.IsZero() {
+		p.stoppedAt = time.Now()
 	}
 	p.notifyLocked()
 	p.mu.Unlock()
@@ -412,6 +418,7 @@ func (p *Proc) supervise(ctx context.Context, done chan struct{}, h startHint) {
 		giveUp := errors.As(err, &fe) || crashes >= p.m.o.MaxCrashes
 		if giveUp {
 			p.state, p.phase, p.pid, p.startedAt, p.failedAt = StateFailed, "", 0, time.Time{}, time.Now()
+			p.stoppedAt = time.Now()
 			p.notifyLocked()
 			p.mu.Unlock()
 			p.note("failed: %v", err)
@@ -517,7 +524,6 @@ func (p *Proc) runOnce(ctx context.Context, h startHint) error {
 		return fatalError{err}
 	}
 	env := p.childEnv(spec, home, tmp)
-	p.pruneBeforeStart() // unused uv environments and stale npx installs; never while the child is up
 	if err := p.prepare(ctx, spec, work, env, force); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()

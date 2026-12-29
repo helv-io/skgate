@@ -38,9 +38,9 @@ func (o *Options) pruneTimeout() time.Duration {
 	return defaultPruneTimeout
 }
 
-// PruneStoppedCaches prunes every per-alias cache whose process is not starting or running.
-// It is used at boot for on-demand servers and leftover directories. Failures are logged
-// and never returned: a cache that cannot be pruned must not keep a server from starting.
+// PruneStoppedCaches removes leftover update caches and caches of aliases that have no
+// configured upstream. It does not prune a configured server: that cache is what a warm
+// start reuses. Failures are logged and never returned.
 func (m *Manager) PruneStoppedCaches() {
 	if !m.o.Enabled || m.o.CacheDir == "" {
 		return
@@ -64,8 +64,7 @@ func (m *Manager) PruneStoppedCaches() {
 		if !aliasDirRE.MatchString(name) {
 			continue
 		}
-		if p := m.Lookup(name); p != nil {
-			p.pruneIfStopped()
+		if m.Lookup(name) != nil {
 			continue
 		}
 		m.pruneCacheDir(name, filepath.Join(m.o.CacheDir, name), nil)
@@ -96,22 +95,17 @@ func (p *Proc) pruneIfStopped() {
 	p.pruneCacheLocked()
 }
 
-// pruneBeforeStart prunes while this start holds cacheMu and the child is not running yet.
-func (p *Proc) pruneBeforeStart() {
-	p.cacheMu.Lock()
-	defer p.cacheMu.Unlock()
-	p.pruneCacheLocked()
-}
-
 func (p *Proc) maybePrune() {
 	every := p.m.o.pruneEvery()
 	if every <= 0 {
 		return
 	}
 	p.mu.Lock()
+	stopped := (p.state == StateStopped || p.state == StateFailed) && p.sup == nil
+	idle := !p.stoppedAt.IsZero() && time.Since(p.stoppedAt) >= every
 	due := p.lastPrune.IsZero() || time.Since(p.lastPrune) >= every
 	p.mu.Unlock()
-	if !due {
+	if !stopped || !idle || !due {
 		return
 	}
 	p.pruneIfStopped()
