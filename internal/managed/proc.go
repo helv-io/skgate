@@ -104,6 +104,8 @@ type Proc struct {
 	serverVer    string // serverInfo name and version from the last initialize
 	toolsHash    string // hash of the last tools/list (see tools.go)
 	updMu        sync.Mutex
+	cacheMu      sync.Mutex // serializes cache prune against start
+	lastPrune    time.Time
 
 	sessions map[string]*Session
 	pending  map[int64]*pendingCall
@@ -371,6 +373,7 @@ func (p *Proc) housekeeping() {
 	}
 	p.expireSessions()
 	p.updateTick()
+	p.maybePrune()
 }
 
 // ---- supervision ----
@@ -514,6 +517,7 @@ func (p *Proc) runOnce(ctx context.Context, h startHint) error {
 		return fatalError{err}
 	}
 	env := p.childEnv(spec, home, tmp)
+	p.pruneBeforeStart() // unused uv environments and stale npx installs; never while the child is up
 	if err := p.prepare(ctx, spec, work, env, force); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
