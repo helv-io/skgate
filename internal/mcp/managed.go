@@ -51,7 +51,8 @@ func (s *Server) SyncManaged(alias string) {
 		s.ToolsChanged(alias) // a managed one that runs reports its own change after the restart
 		s.Managed.Forget(alias)
 		if !ok {
-			s.Managed.DropLog(alias) // the upstream is gone: so is its kept output
+			s.Managed.DropLog(alias)   // the upstream is gone: so is its kept output
+			s.Managed.DropCache(alias) // and its package cache
 		}
 		return
 	}
@@ -80,13 +81,18 @@ func (s *Server) StartManaged() {
 		return
 	}
 	var specs []managed.Spec
+	configured := map[string]bool{}
 	for _, u := range ups {
+		if u.Managed() {
+			configured[u.Alias] = true
+		}
 		if u.Managed() && u.Enabled {
 			specs = append(specs, u.Spec())
 		}
 	}
 	s.Managed.Register(specs) // known from boot, so update checks and auto-update cover on-demand ones too
 	s.Managed.StartAlways(specs)
+	s.Managed.DropOrphanCaches(configured)
 }
 
 // ShutdownManaged stops every child process (SIGTERM, then SIGKILL after the grace period).

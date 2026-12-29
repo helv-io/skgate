@@ -1,54 +1,49 @@
 package managed
 
 import (
-	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
-	"time"
 )
 
-// Cache pruning uses each tool's own cleanup, and only while that upstream is stopped.
-// uvx keeps the environment it is running from inside the uv cache, and uv cache prune
-// deletes every cached environment. npx runs from the npm _npx tree. Pruning either
-// cache under a live child would break it.
+// Cache cleanup happens only when an upstream is updated or removed.
+// A start or restart reuses the existing cache. uvx runs from the uv cache, and
+// npx runs from the npm _npx tree, so those trees must stay intact while a child is up.
 
-const (
-	defaultPruneEvery   = time.Hour
-	defaultPruneTimeout = 10 * time.Minute
-)
-
-func (o *Options) pruneEvery() time.Duration {
-	if o.PruneEvery < 0 {
-		return 0
+// DropCache deletes alias's package cache and any leftover update cache beside it.
+// The process must already be stopped. Failures are logged and never returned.
+func (m *Manager) DropCache(alias string) {
+	if !m.o.Enabled {
+		return
 	}
-	if o.PruneEvery == 0 {
-		return defaultPruneEvery
+	cache, err := m.AliasCacheDir(alias)
+	if err != nil {
+		return
 	}
-	return o.PruneEvery
+	before := dirSize(cache)
+	if err := m.removeAll(cache, alias); err != nil {
+		m.o.Logf("managed[%s]: cache remove: %v", alias, err)
+		return
+	}
+	aside := filepath.Join(m.o.CacheDir, ".old-"+alias)
+	_ = m.removeAll(aside, alias)
+	if before > 0 {
+		m.o.Logf("managed[%s]: cache removed, freed %s", alias, formatBytes(before))
+	}
 }
 
-func (o *Options) pruneTimeout() time.Duration {
-	if o.PruneTimeout > 0 {
-		return o.PruneTimeout
-	}
-	return defaultPruneTimeout
-}
-
-// PruneStoppedCaches removes leftover update caches and caches of aliases that have no
-// configured upstream. It does not prune a configured server: that cache is what a warm
-// start reuses. Failures are logged and never returned.
-func (m *Manager) PruneStoppedCaches() {
+// DropOrphanCaches removes leftover .old-* directories and cache directories of
+// aliases that are no longer configured. configured is every managed alias still
+// stored, including disabled ones. Failures are logged and never returned.
+func (m *Manager) DropOrphanCaches(configured map[string]bool) {
 	if !m.o.Enabled || m.o.CacheDir == "" {
 		return
 	}
 	entries, err := os.ReadDir(m.o.CacheDir)
 	if err != nil {
 		if !os.IsNotExist(err) {
-			m.o.Logf("managed: cache prune: %v", err)
+			m.o.Logf("managed: cache cleanup: %v", err)
 		}
 		return
 	}
@@ -56,177 +51,16 @@ func (m *Manager) PruneStoppedCaches() {
 		name := e.Name()
 		if strings.HasPrefix(name, ".old-") {
 			alias := strings.TrimPrefix(name, ".old-")
-			if aliasDirRE.MatchString(alias) && !m.aliasBusy(alias) {
+			if aliasDirRE.MatchString(alias) {
 				_ = m.removeAll(filepath.Join(m.o.CacheDir, name), alias)
 			}
 			continue
 		}
-		if !aliasDirRE.MatchString(name) {
+		if !aliasDirRE.MatchString(name) || configured[name] {
 			continue
 		}
-		if m.Lookup(name) != nil {
-			continue
-		}
-		m.pruneCacheDir(name, filepath.Join(m.o.CacheDir, name), nil)
+		m.DropCache(name)
 	}
-}
-
-func (m *Manager) aliasBusy(alias string) bool {
-	p := m.Lookup(alias)
-	if p == nil {
-		return false
-	}
-	return p.cacheBusy()
-}
-
-func (p *Proc) cacheBusy() bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.updating || p.state == StateStarting || p.state == StateRunning
-}
-
-// pruneIfStopped prunes this upstream's cache when nothing is using it.
-func (p *Proc) pruneIfStopped() {
-	p.cacheMu.Lock()
-	defer p.cacheMu.Unlock()
-	if p.cacheBusy() {
-		return
-	}
-	p.pruneCacheLocked()
-}
-
-func (p *Proc) maybePrune() {
-	every := p.m.o.pruneEvery()
-	if every <= 0 {
-		return
-	}
-	p.mu.Lock()
-	stopped := (p.state == StateStopped || p.state == StateFailed) && p.sup == nil
-	idle := !p.stoppedAt.IsZero() && time.Since(p.stoppedAt) >= every
-	due := p.lastPrune.IsZero() || time.Since(p.lastPrune) >= every
-	p.mu.Unlock()
-	if !stopped || !idle || !due {
-		return
-	}
-	p.pruneIfStopped()
-}
-
-func (p *Proc) pruneCacheLocked() {
-	cache, err := p.m.AliasCacheDir(p.alias)
-	if err != nil {
-		return
-	}
-	base, _ := p.m.AliasDir(p.alias)
-	home, tmp := "", ""
-	if base != "" {
-		home, tmp = filepath.Join(base, "home"), filepath.Join(base, "tmp")
-	}
-	env := p.childEnv(p.Spec(), home, tmp)
-	p.m.pruneCacheDir(p.alias, cache, env)
-	p.mu.Lock()
-	p.lastPrune = time.Now()
-	p.mu.Unlock()
-}
-
-// pruneCacheDir removes unused uv and npm cache entries under cache. env is the child
-// environment when the process exists; nil uses the manager defaults plus this cache's paths.
-func (m *Manager) pruneCacheDir(alias, cache string, env []string) {
-	if cache == "" {
-		return
-	}
-	if _, err := os.Stat(cache); err != nil {
-		return
-	}
-	if env == nil {
-		env = BuildEnv(m.o.Environ(), "", "", CacheEnv(cache))
-	}
-	before := dirSize(cache)
-	ctx, cancel := context.WithTimeout(context.Background(), m.o.pruneTimeout())
-	defer cancel()
-
-	uvDir := filepath.Join(cache, "uv")
-	if st, err := os.Stat(uvDir); err == nil && st.IsDir() {
-		if err := m.runCacheTool(ctx, alias, cache, env, "uv", "cache", "prune"); err != nil {
-			m.o.Logf("managed[%s]: cache prune uv: %v", alias, err)
-		}
-	}
-
-	npmDir := filepath.Join(cache, "npm")
-	if st, err := os.Stat(npmDir); err == nil && st.IsDir() {
-		if err := m.runCacheTool(ctx, alias, cache, env, "npm", "cache", "verify", "--cache", npmDir); err != nil {
-			m.o.Logf("managed[%s]: cache prune npm: %v", alias, err)
-		}
-		if err := m.pruneNpxCache(alias, npmDir); err != nil {
-			m.o.Logf("managed[%s]: cache prune npx: %v", alias, err)
-		}
-	}
-
-	after := dirSize(cache)
-	if after < before {
-		m.o.Logf("managed[%s]: cache prune freed %s", alias, formatBytes(before-after))
-	}
-}
-
-// pruneNpxCache keeps the newest npx install and removes the rest. The process is stopped,
-// so none of those trees is in use. The next start reuses the kept install when it still matches.
-func (m *Manager) pruneNpxCache(alias, npmDir string) error {
-	root := filepath.Join(npmDir, "_npx")
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
-	type item struct {
-		path string
-		mod  time.Time
-	}
-	var dirs []item
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		info, err := e.Info()
-		if err != nil {
-			continue
-		}
-		dirs = append(dirs, item{path: filepath.Join(root, e.Name()), mod: info.ModTime()})
-	}
-	if len(dirs) < 2 {
-		return nil
-	}
-	sort.Slice(dirs, func(i, j int) bool { return dirs[i].mod.After(dirs[j].mod) })
-	var first error
-	for _, d := range dirs[1:] {
-		if err := m.removeAll(d.path, alias); err != nil && first == nil {
-			first = err
-		}
-	}
-	return first
-}
-
-func (m *Manager) runCacheTool(ctx context.Context, alias, dir string, env []string, name string, args ...string) error {
-	bin, err := lookPath(name, env, dir)
-	if err != nil {
-		return nil // runtime not installed: nothing to prune with this tool
-	}
-	cmd := exec.CommandContext(ctx, bin, args...)
-	cmd.Dir, cmd.Env = dir, env
-	m.confine(cmd, alias)
-	cmd.WaitDelay = 2 * time.Second
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		msg := strings.TrimSpace(string(out))
-		if msg == "" {
-			msg = err.Error()
-		}
-		if ctx.Err() != nil {
-			msg = "timed out"
-		}
-		return fmt.Errorf("%s", clipText(msg, 200))
-	}
-	return nil
 }
 
 func dirSize(root string) int64 {
