@@ -573,7 +573,6 @@ func (p *Proc) updateCommand(ctx context.Context, spec Spec, oldVer string) (str
 	if !up {
 		_ = p.m.removeAll(aside, p.alias)
 		_ = p.m.removeAll(tmpAside, p.alias)
-		p.pruneIfStopped() // drop anything the wipe left; the next start resolves again
 		return "", nil
 	}
 	if err := p.startAndWait(ctx, spec); err != nil {

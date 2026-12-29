@@ -53,8 +53,6 @@ type Options struct {
 	FailCooldown time.Duration // a failed process is not restarted by requests for this long
 	Tick         time.Duration // idle/session janitor interval
 	CheckEvery   time.Duration // how often git upstreams look for a newer commit; 0 = default (30m), negative = never
-	PruneEvery   time.Duration // how often a stopped upstream's package cache is pruned; 0 = default (1h), negative = never
-	PruneTimeout time.Duration // limit for one cache prune; 0 = default (10m)
 }
 
 func (o *Options) defaults() {
@@ -252,9 +250,6 @@ func (m *Manager) StartAlways(specs []Spec) {
 			m.o.Logf("managed[%s]: not started: %v", s.Alias, err)
 		}
 	}
-	// Leftover .old-* dirs and caches of aliases with no configured upstream.
-	// Configured servers keep their cache so a warm start stays fast.
-	m.bg(func(context.Context) { m.PruneStoppedCaches() })
 }
 
 // Statuses returns the status of every known process, sorted by alias.

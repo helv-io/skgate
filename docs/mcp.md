@@ -184,7 +184,7 @@ The field checks the JSON while you type and the **Import** button waits until i
 
 - **Git.** skgate records the installed commit and shows it (short SHA and ref) on the upstream list and the process page. Every 30 minutes, and on **Check**, it asks the remote where the ref points (`git ls-remote`, no clone; same token handling as the other git steps). A branch or default ref that moved shows **update available** and emphasizes **Update**, which stays usable at any time. Tags and commit IDs are shown as **pinned** and are never "ahead".
 - **Command.** **Update** clears that upstream's package cache and its `TMPDIR` (where `bunx` installs) and restarts it, so the runner resolves the package again. Caches are per upstream, in `<db dir>/cache/managed/<alias>`; clearing one never touches another. An exact version (`pkg@1.2.3`, `pkg==1.2.3`) is shown as **pinned** and stays that version.
-- **Cache prune.** A start or restart reuses the cached uvx environment and npx install, so a warm start stays fast. Unused entries are pruned only while that upstream is stopped: `uv cache prune` for uv, `npm cache verify` for npm, and older `_npx` installs, keeping the newest. **Update** still clears the cache so the runner resolves the package again. After an upstream has stayed stopped for about an hour, the same prune runs. At boot, leftover `.old-*` directories and caches of aliases with no configured upstream are removed. A prune failure is logged and does not block a start or an update. Each prune that frees space is logged as `managed[alias]: cache prune freed <size>`.
+- **Cache cleanup.** A start or restart reuses the cached uvx environment and npx install. **Update** clears that upstream's package cache so the runner resolves the package again, which drops the previous version's entries. Deleting an upstream deletes its cache directory. At boot, leftover `.old-*` directories and caches of aliases that are no longer configured are removed. Disabling an upstream keeps its cache. A cleanup failure is logged and does not block a start, an update or boot.
 - **Rollback.** An update fetches while the old version keeps running. If the fetch, install or start fails, the previous commit (or package cache) is restored and restarted, and the error is shown on the process page and logged. Updating a stopped upstream does not start it.
 - **Auto-update** is off by default. Choose an interval (every 15 minutes to weekly) in the upstream form, or set `autoUpdateSeconds` (at least 300) in import JSON. It applies to git branches and default refs that moved, and to unpinned packages run by `npx`, `bunx`, `bun x`, `pnpm dlx`, `deno run npm:` or `jsr:`, `uvx`, `uv tool run` or `pipx run`. It never touches tags, commit IDs, pinned versions or other commands. Each update is logged as `managed[alias]: update auto old=<version> new=<version>`; manual ones as `update old=... new=...`; failures as `update failed: ...`.
 - **OpenAPI.** Manual only: **Update** on the tools page reads the description again, shows what changed and waits for your confirmation. See [Update from the address](openapi.md#update-from-the-address).
@@ -215,12 +215,12 @@ Replies are JSON, or an SSE stream when the client asks for progress or supports
 /data/managed/<alias>/repo  clone (git)
 /data/managed/<alias>/home  HOME of the child
 /data/managed/<alias>/tmp   TMPDIR of the child
-/data/cache/managed/<alias>  package caches (npm, bun, pnpm-store, deno, uv, pip, xdg, nuget, dotnet, go), one directory per upstream. A start reuses this cache. Unused uv and npm entries are pruned after an update, after the upstream has stayed stopped, and at boot for leftover directories.
+/data/cache/managed/<alias>  package caches (npm, bun, pnpm-store, deno, uv, pip, xdg, nuget, dotnet, go), one directory per upstream. A start reuses this cache. Update clears it. Deleting the upstream deletes it.
 ```
 
 In the full image each child gets the cache variables of its package managers (npm, Bun, pnpm, Deno, uv, pip, XDG, NuGet, .NET, Go) under its own cache directory (the image sets shared defaults for tools run by hand), so the rest of the filesystem can be read-only (mount `/data` writable).
 
-Deleting or disabling an upstream stops its process; its directory under `MANAGED_DIR` is left in place.
+Deleting or disabling an upstream stops its process; its directory under `MANAGED_DIR` is left in place. Deleting an upstream also deletes its package cache. Disabling keeps the cache.
 
 ## Aggregation: `/mcp` vs `/mcp/<alias>`
 

@@ -235,12 +235,28 @@ func TestManagedSyncFollowsEditsAndDeletes(t *testing.T) {
 		t.Fatal("disabling must stop and forget the process")
 	}
 	waitGone(t, newPid)
+	cache, err := e.srv.Managed.AliasCacheDir("s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(cache, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cache+"/keep", []byte("warm"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	e.srv.Upstreams.SetFlag("s", FlagEnabled, true)
 	e.srv.SyncManaged("s")
+	if _, err := os.Stat(cache + "/keep"); err != nil {
+		t.Fatal("disabling must keep the package cache")
+	}
 	e.srv.Upstreams.Delete("s")
 	e.srv.SyncManaged("s")
 	if e.srv.Managed.Lookup("s") != nil {
 		t.Fatal("delete must forget the process")
+	}
+	if _, err := os.Stat(cache); err == nil {
+		t.Fatal("delete must remove the package cache")
 	}
 }
 
