@@ -6,6 +6,10 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 ## [Unreleased]
 
+### Fixed
+
+- Unused uv and npm cache entries of a managed server are pruned while it is stopped, so reinstalls no longer leave old environments on disk
+
 ## [0.32.1] - 2026-12-17
 
 ### Changed
