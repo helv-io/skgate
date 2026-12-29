@@ -197,6 +197,7 @@ stopped  --request-->  starting  -->  running  --10 min idle-->  stopped
 - The aggregated `/mcp` includes remote, OpenAPI and always-on upstreams marked **In /mcp**. On-demand servers are left out, so `/mcp` never starts them. Point a client at `/mcp/<alias>` to use one.
 - Remote and OpenAPI upstreams have no process; there is nothing to idle.
 - An admin **Stop** keeps a server stopped until **Start** or **Restart**.
+- Package caches are per server. Unused uv and npm cache entries are pruned while that server is stopped.
 
 </details>
 
