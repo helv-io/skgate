@@ -130,14 +130,68 @@ func TestDeviceFlowAndRefresh(t *testing.T) {
 // The CLI headers go to grok.com hosts only.
 func TestHeadersOnlyForGrokHosts(t *testing.T) {
 	c, _, _ := setup(t)
-	if c.Headers("https://cli-chat-proxy.grok.com/v1")["x-xai-token-auth"] != "xai-grok-cli" {
+	h := c.Headers("https://cli-chat-proxy.grok.com/v1")
+	if h["x-xai-token-auth"] != "xai-grok-cli" {
 		t.Fatal("grok.com hosts need the CLI headers")
+	}
+	if h["x-grok-client-identifier"] != "grok-shell" {
+		t.Fatalf("identifier %q", h["x-grok-client-identifier"])
+	}
+	if h["x-grok-client-version"] != DefaultClientVersion {
+		t.Fatalf("version %q, want %q", h["x-grok-client-version"], DefaultClientVersion)
+	}
+	if h["User-Agent"] != "grok-shell/"+DefaultClientVersion {
+		t.Fatalf("user agent %q", h["User-Agent"])
+	}
+	if h["x-grok-client-version"] == "0.2.93" {
+		t.Fatal("cli-chat-proxy rejects 0.2.93 with HTTP 426")
 	}
 	for _, b := range []string{"https://api.x.ai/v1", "https://api.grok.com/v1", "https://notgrok.com.evil.example/v1", "http://127.0.0.1:1/v1"} {
 		if h := c.Headers(b); len(h) != 0 {
 			t.Fatalf("%s got headers %v", b, h)
 		}
 	}
+}
+
+// The built-in CLI version must stay at or above the floor cli-chat-proxy named when it started answering 426.
+func TestDefaultClientVersionMeetsProxyFloor(t *testing.T) {
+	if !versionAtLeast(DefaultClientVersion, "1.0.13") {
+		t.Fatalf("DefaultClientVersion %q is below the 1.0.13 floor", DefaultClientVersion)
+	}
+}
+
+func TestClientVersionOverride(t *testing.T) {
+	c, _, cfg := setup(t)
+	cfg.GrokClientVersion = "2.0.31"
+	h := c.Headers("https://cli-chat-proxy.grok.com/v1")
+	if h["x-grok-client-version"] != "2.0.31" || h["User-Agent"] != "grok-shell/2.0.31" {
+		t.Fatalf("override: %v", h)
+	}
+	cfg.GrokClientVersion = "  "
+	h = c.Headers("https://cli-chat-proxy.grok.com/v1")
+	if h["x-grok-client-version"] != DefaultClientVersion {
+		t.Fatalf("blank override must keep the default: %v", h)
+	}
+}
+
+func versionAtLeast(got, floor string) bool {
+	gp, fp := parseSemver(got), parseSemver(floor)
+	for i := 0; i < 3; i++ {
+		if gp[i] != fp[i] {
+			return gp[i] > fp[i]
+		}
+	}
+	return true
+}
+
+func parseSemver(s string) [3]int {
+	var out [3]int
+	parts := strings.Split(s, ".")
+	for i := 0; i < 3 && i < len(parts); i++ {
+		n, _ := strconv.Atoi(parts[i])
+		out[i] = n
+	}
+	return out
 }
 
 // Token settings of releases before 0.5.0 move to the provider namespace when the client is created.

@@ -54,6 +54,7 @@ type Config struct {
 	UpdateCheckURL    string        // GitHub latest-release API polled for the header's update hint; empty = no check (UPDATE_CHECK=false)
 	GitHubToken       string        // GITHUB_TOKEN: Suggest reads GitHub repositories with it unless the upstream has its own token
 	SecretsKey        string        // SECRETS_KEY: encryption key for stored secrets (empty: key file next to the database)
+	GrokClientVersion string        // GROK_CLIENT_VERSION: CLI version sent to grok.com subscription hosts; empty = built-in default
 	kv                KV
 }
 
@@ -153,6 +154,7 @@ func Load() *Config {
 		LogLevel:          strings.ToLower(env("LOG_LEVEL", "info")),
 		SecretsKey:        strings.TrimSpace(os.Getenv("SECRETS_KEY")),
 		GitHubToken:       strings.TrimSpace(os.Getenv("GITHUB_TOKEN")),
+		GrokClientVersion: strings.TrimSpace(os.Getenv("GROK_CLIENT_VERSION")),
 		UpdateCheckURL:    updateCheckURL(),
 		ManagedDir:        strings.TrimSpace(os.Getenv("MANAGED_DIR")),
 		ManagedMaxProcs:   intEnv("MANAGED_MAX_PROCS", DefaultManagedMaxProcs, 0, 100000),
