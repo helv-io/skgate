@@ -9,6 +9,7 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 ### Fixed
 
 - Grok subscription chat sends a current CLI client version, so the fallback host accepts the request
+- Directory mode `get_config_help` lists `GROK_CLIENT_VERSION`, matching the README table
 
 ### Changed
 
