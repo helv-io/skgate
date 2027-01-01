@@ -28,7 +28,7 @@ An alias whose target left the provider's list gets a warning pill with the deta
 
 ## Other providers
 
-Grok needs no API key. **Other providers** on the status page adds the rest: OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, Groq, OpenRouter, Ollama, LM Studio, or a custom endpoint that speaks the OpenAI API.
+Grok needs no API key. A request goes to `api.grok.com` first and falls back to the subscription host on HTTP 402 or 403. That fallback sends the Grok CLI version (`GROK_CLIENT_VERSION` overrides the built-in value). **Other providers** on the status page adds the rest: OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, Groq, OpenRouter, Ollama, LM Studio, or a custom endpoint that speaks the OpenAI API.
 
 **Add provider**, pick one (the prefix, the address and a hint for the key fill in), paste the API key and **Add and test**. The address can be typed in any form; skgate finds the one that works.
 
