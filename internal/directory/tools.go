@@ -229,6 +229,7 @@ var settings = []setting{
 	{"SECRETS_KEY", "random secrets.key file", "Encrypts stored upstream secrets: a 32-byte base64 key or a passphrase."},
 	{"GITHUB_TOKEN", "", "Optional GitHub token that Suggest uses to read a repository and that raises GitHub's rate limit."},
 	{"UPDATE_CHECK", "true", "Turn the header's newer-release hint on or off. false turns it off."},
+	{"GROK_CLIENT_VERSION", "built-in", "CLI version sent to the Grok subscription host. Set it when that host raises the minimum it accepts."},
 	{"LISTEN_ADDR", ":8080", "Address the HTTP server listens on."},
 	{"DB_PATH", "/data/skgate.db", "Location of the SQLite file."},
 	{"LOG_LEVEL", "info", "info or debug."},

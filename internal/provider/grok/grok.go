@@ -84,6 +84,15 @@ const (
 	DefaultIssuer   = "https://auth.x.ai"
 	DefaultBase     = "https://api.grok.com/v1"
 	DefaultFallback = "https://cli-chat-proxy.grok.com/v1"
+	// DefaultClientVersion is the Grok CLI version sent as x-grok-client-version.
+	// cli-chat-proxy.grok.com answers HTTP 426 when this is older than the floor it
+	// currently requires (1.0.13 as of 2026-10-01). GROK_CLIENT_VERSION overrides it.
+	DefaultClientVersion = "2.0.33"
+)
+
+const (
+	cliTokenAuth  = "xai-grok-cli"
+	cliIdentifier = "grok-shell"
 )
 
 // migrateKeys moves the token settings of older releases (xai_*) to the provider namespace.
@@ -100,11 +109,26 @@ func migrateKeys(db *store.DB) {
 	_ = db.SealSettings(store.SealedSettings...) // a copied plaintext value is sealed right away
 }
 
-// Grok CLI headers, required by the subscription proxy hosts.
-var cliHeaders = map[string]string{
-	"x-xai-token-auth":         "xai-grok-cli",
-	"x-grok-client-identifier": "grok-shell",
-	"x-grok-client-version":    "0.2.93",
+// clientVersion is GROK_CLIENT_VERSION when set, otherwise DefaultClientVersion.
+func (c *Client) clientVersion() string {
+	if c.Cfg != nil {
+		if v := strings.TrimSpace(c.Cfg.GrokClientVersion); v != "" {
+			return v
+		}
+	}
+	return DefaultClientVersion
+}
+
+// cliHeaders are the Grok CLI identity headers required by the subscription proxy hosts.
+// User-Agent and x-grok-client-version share one version so they cannot drift apart.
+func (c *Client) cliHeaders() map[string]string {
+	v := c.clientVersion()
+	return map[string]string{
+		"x-xai-token-auth":         cliTokenAuth,
+		"x-grok-client-identifier": cliIdentifier,
+		"x-grok-client-version":    v,
+		"User-Agent":               cliIdentifier + "/" + v,
+	}
 }
 
 // ID implements provider.Provider.
@@ -125,7 +149,7 @@ func (c *Client) Headers(base string) map[string]string {
 	if u, err := url.Parse(base); err == nil {
 		host := strings.ToLower(u.Hostname())
 		if strings.HasSuffix(host, "grok.com") && host != "api.grok.com" {
-			return cliHeaders
+			return c.cliHeaders()
 		}
 	}
 	return nil

@@ -342,6 +342,7 @@ Set these under `environment:` or in an `env_file`. Placeholders are in [`.env.e
 | `SECRETS_KEY` | random `secrets.key` file | Encrypts stored upstream secrets. 32-byte base64 (`openssl rand -base64 32`), or a passphrase, stretched with scrypt. |
 | `GITHUB_TOKEN` | empty | Optional GitHub token for **Suggest** when it reads a repository. An upstream's own access token takes precedence. Raises GitHub's rate limit. |
 | `UPDATE_CHECK` | `true` | The version in the header turns yellow when a newer release exists; `false` turns the check off. |
+| `GROK_CLIENT_VERSION` | built-in | CLI version sent to the Grok subscription host. Set it when that host raises the minimum it accepts. |
 | `LISTEN_ADDR` | `:8080` | Listen address. |
 | `DB_PATH` | `/data/skgate.db` | SQLite file. |
 | `LOG_LEVEL` | `info` | `info` or `debug`. |
@@ -351,7 +352,7 @@ Set these under `environment:` or in an `env_file`. Placeholders are in [`.env.e
 | `MANAGED_DIR` | `/data/managed` | Work dirs and clones of managed upstreams. |
 | `MANAGED_MAX_PROCS` | `0` | Concurrent managed processes; `0` is unlimited. |
 
-Grok needs no variables. Sign in on the status page. Model aliases are the **Aliases** control on that card.
+Grok sign-in needs no variables. Sign in on the status page. Model aliases are the **Aliases** control on that card. `GROK_CLIENT_VERSION` is optional: it overrides the CLI version sent when a request falls back to the subscription host. Directory mode `get_config_help` lists the same variables as this table.
 
 Everything lives in `/data` (`skgate.db`, `secrets.key`): back up both. A start as root sets that directory to `PUID`:`PGID`. A managed upstream's own directories stay with that upstream, and a restart does not walk them again.
 

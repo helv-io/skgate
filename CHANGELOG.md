@@ -6,6 +6,15 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 ## [Unreleased]
 
+### Fixed
+
+- Grok subscription chat sends a current CLI client version, so the fallback host accepts the request
+- Directory mode `get_config_help` lists `GROK_CLIENT_VERSION`, matching the README table
+
+### Changed
+
+- The full image uses uv 0.14 and Bun 1.5
+
 ## [0.33.1] - 2026-12-29
 
 ### Fixed
