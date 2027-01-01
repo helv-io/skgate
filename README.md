@@ -352,7 +352,7 @@ Set these under `environment:` or in an `env_file`. Placeholders are in [`.env.e
 | `MANAGED_DIR` | `/data/managed` | Work dirs and clones of managed upstreams. |
 | `MANAGED_MAX_PROCS` | `0` | Concurrent managed processes; `0` is unlimited. |
 
-Grok sign-in needs no variables. Sign in on the status page. Model aliases are the **Aliases** control on that card. `GROK_CLIENT_VERSION` is optional: it overrides the CLI version sent when a request falls back to the subscription host.
+Grok sign-in needs no variables. Sign in on the status page. Model aliases are the **Aliases** control on that card. `GROK_CLIENT_VERSION` is optional: it overrides the CLI version sent when a request falls back to the subscription host. Directory mode `get_config_help` lists the same variables as this table.
 
 Everything lives in `/data` (`skgate.db`, `secrets.key`): back up both. A start as root sets that directory to `PUID`:`PGID`. A managed upstream's own directories stay with that upstream, and a restart does not walk them again.
 
