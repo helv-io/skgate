@@ -6,14 +6,16 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 ## [Unreleased]
 
-### Fixed
-
-- Grok subscription chat sends a current CLI client version, so the fallback host accepts the request
-- Directory mode `get_config_help` lists `GROK_CLIENT_VERSION`, matching the README table
+## [0.33.2] - 2027-01-01
 
 ### Changed
 
+- List GROK_CLIENT_VERSION in directory config help
 - The full image uses uv 0.14 and Bun 1.5
+
+### Fixed
+
+- Grok subscription chat sends a current CLI client version, so the fallback host accepts the request
 
 ## [0.33.1] - 2026-12-29
 
@@ -854,7 +856,8 @@ This file is written by `tools/changelog`: tools/release adds the new version's 
 
 - Requires Go 1.24
 
-[Unreleased]: https://github.com/helv-io/skgate/compare/v0.33.1...HEAD
+[Unreleased]: https://github.com/helv-io/skgate/compare/v0.33.2...HEAD
+[0.33.2]: https://github.com/helv-io/skgate/compare/v0.33.1...v0.33.2
 [0.33.1]: https://github.com/helv-io/skgate/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/helv-io/skgate/compare/v0.32.1...v0.33.0
 [0.32.1]: https://github.com/helv-io/skgate/compare/v0.32.0...v0.32.1
